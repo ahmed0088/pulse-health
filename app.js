@@ -1,12 +1,13 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.3.0';
+const VERSION='0.4.0';
 const CHANGELOG=[
+ {v:'0.4.0',d:'Dec 6',n:['Morning check-in (soreness and energy) changes your workout, which Whoop does not do','Meal log with calories and protein for your lean bulk','Body weight trend with a gain-speed check','Weekly report card with a grade','Tomorrow preview and bedtime','Creatude and heat tips for Dubai'.replace('Creatude','Creatine')]},
  {v:'0.3.0',d:'Dec 6',n:['Fixed layout: nothing clipped or overflowing on iPhone','New animated recovery ring, smooth transitions','Workout mode: tap sets, weight steppers, rest timer, overload tips, finish summary','Version check with Update now button and update notes (like HotelOps)','HRV and resting heart rate shown when synced']},
  {v:'0.2.0',d:'Dec 6',n:['Today, Train, Insights, Me screens','Training adjusted to Whoop recovery','History saved in the app']}];
 const $=s=>document.querySelector(s),app=$('#app');
 const DB={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('pulse.'+k))??d}catch{return d}},set:(k,v)=>localStorage.setItem('pulse.'+k,JSON.stringify(v))};
 const D0=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const DEF={name:'Ahmed',wake:'06:30',water:3000,protein:140,ntfy:'',goal:'Lean bulk'};
+const DEF={name:'Ahmed',wake:'06:30',water:3000,protein:140,cal:2800,ntfy:'',goal:'Lean bulk'};
 const P=()=>({...DEF,...DB.get('profile',{})});
 let W=null,tab='today',remote=null;
 const zone=r=>r==null?'y':r>=67?'g':r>=34?'y':'r',zname={g:'Green',y:'Yellow',r:'Red'};
@@ -31,11 +32,13 @@ const LIFTS={
  Legs:[['Squat','🦵',4,'6-8','Knees out, hit depth, brace your core.',30],['Romanian deadlift','🏋️',3,'8-10','Hinge at the hips, feel the hamstrings stretch.',30],['Leg press','💪',3,'10-12','Do not lock the knees at the top.',60],['Leg curl','⚡',3,'12','Slow on the way back.',20],['Calf raise','🔥',4,'12-15','Full stretch, pause at the top.',30]]};
 const QD=new URLSearchParams(location.search).get('day');
 function plan(w,date=new Date()){if(QD!==null)date={getDay:()=>+QD};
-  const z=zone(w?.recovery),day=SPLIT[date.getDay()];
+  let z=zone(w?.recovery);const ci=DB.get('ci',{})[D0()],day=SPLIT[date.getDay()];let adj='';
+  if(ci&&(ci.sore>=4||ci.energy<=2)){if(z==='g'){z='y';adj=' Your check-in says sore or tired, so I lowered it one level.'}else if(z==='y'&&ci.sore>=5){z='r';adj=' Very sore, so today is easy.'}}
+  else if(ci&&ci.sore<=2&&ci.energy>=4&&z==='y'&&(w?.recovery||0)>=55){z='g';adj=' You feel fresh, so I raised it one level.'}
   if(day==='Rest')return{z,day,rest:true,title:'Rest and recover',sub:'No lifting today. Walk 30 min, stretch 10 min.',ex:[]};
-  if(z==='r')return{z,day,rest:true,title:'Easy day',sub:'Recovery is low, so skip the planned '+day+' session. Walk 30-40 min, stretch 15 min, early night.',ex:[]};
+  if(z==='r')return{z,day,rest:true,title:'Easy day',sub:'Recovery is low, so skip the planned '+day+' session. Walk 30-40 min, stretch 15 min, early night.'+adj,ex:[]};
   const ex=LIFTS[day].map(([n,i,s,r,c,kg],ix)=>({id:n,ico:i,sets:z==='y'?Math.max(2,s-1):s,reps:r,cue:c,kg0:kg,ix}));
-  return{z,day,title:day+(z==='g'?': go heavy':': controlled'),sub:z==='g'?'Recovery is high. Push the main lifts hard, last set close to failure.':'Recovery is medium. One less set per lift, leave 2 reps in the tank.',ex};
+  return{z,day,title:day+(z==='g'?': go heavy':': controlled'),sub:(z==='g'?'Recovery is high. Push the main lifts hard, last set close to failure.':'Recovery is medium. One less set per lift, leave 2 reps in the tank.')+adj,ex};
 }
 const bed=w=>{const need=(w?.sleepNeededHours||8)+.25,[h,m]=P().wake.split(':').map(Number);let t=((h*60+m-Math.round(need*60))%1440+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
 function baseline(){const hs=Object.values(DB.get('hist',{})).filter(x=>x.recovery!=null);const a=k=>{const l=hs.filter(x=>x[k]!=null);return l.length?l.reduce((s,x)=>s+x[k],0)/l.length:null};return{n:hs.length,rec:a('recovery'),sleep:a('sleepHours'),hrv:a('hrv')}}
@@ -65,11 +68,15 @@ function vToday(){const w=W||{},p=P(),z=zone(w.recovery),pl=plan(w),lg=DB.get('l
  <div class="card hero"><div class="glow" style="--acc:${col(z)}"></div>${ring(w.recovery,z,'RECOVERY · '+zname[z].toUpperCase())}</div>
  <div class="card do" style="--acc:${col(z)}"><span class="pill">DO THIS TODAY</span><div class="big">${pl.title}</div><div class="mu">${pl.sub}</div><button onclick="go('train')" style="margin-top:12px">${pl.rest?'See plan':'Start workout'}</button></div>
  <div><div class="grid3"><div class="stat"><b data-n="${w.strain??''}" data-d="1">--</b><span>Strain</span></div><div class="stat"><b data-n="${w.sleepHours!=null?w.sleepHours.toFixed(1):''}" data-d="1" data-s="h">--</b><span>Sleep</span></div><div class="stat"><b data-n="${w.sleepPerformance??''}" data-s="%">--</b><span>Sleep score</span></div></div>${extra}</div>
+ ${checkinCard()}
  <div><h2>Coach</h2><div class="card">${tips(W).map(t=>`<div class="tip"><i>${t[0]}</i><div>${t[1]}</div></div>`).join('')}</div></div>
+ <div><h2>Food</h2><div class="card"><div class="sm mu">Calories ${lg.cal||0} / ${p.cal} kcal · Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.cal||0)/p.cal*100)}%"></i></div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
+ <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div></div></div>
  <div><h2>Habits</h2><div class="card"><div class="sm mu">Water ${lg.water||0} / ${p.water} ml</div><div class="bar"><i style="width:${Math.min(100,(lg.water||0)/p.water*100)}%"></i></div>
  <div class="btns"><button class="s" onclick="add('water',250)">+250 ml</button><button class="s" onclick="add('water',500)">+500 ml</button></div>
- <div class="sm mu" style="margin-top:10px">Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
- <div class="btns"><button class="s" onclick="add('protein',25)">+25 g</button><button class="s" onclick="add('protein',40)">+40 g</button></div></div></div>
+ <button class="s" onclick="toggle('creatine')" style="margin-top:10px">${lg.creatine?'Creatine taken ✓':'Creatine 5 g (daily)'}</button>
+ <div class="sm mu" style="margin-top:6px">${heatTip()}</div></div></div></div>
+ <div><h2>Tomorrow</h2><div class="card">${tomorrow()}</div></div>
  <div class="mu sm c">Whoop synced ${w.updated?new Date(w.updated).toLocaleString():'never'}</div></div>`}
 function lastKg(id,def){const k=DB.get('kg',{});return k[id]??def}
 function vTrain(){const w=W||{},z=zone(w.recovery),pl=plan(w),ses=(DB.get('ses',{})[D0()])||{},fin=DB.get('fin',{})[D0()];
@@ -91,12 +98,14 @@ function weekDates(){const d=new Date(),dow=(d.getDay()+6)%7;d.setDate(d.getDate
 function vLearn(){const L=learned(),h=Object.values(DB.get('hist',{})).sort((a,b)=>a.d<b.d?-1:1).slice(-14),fin=DB.get('fin',{}),wk=weekDates().filter(d=>fin[d]).length,vol=Object.values(fin).reduce((s,x)=>s+(x.vol||0),0);
  return `<div class="view">${head('Insights',L.n+' days saved')}
  <div class="grid3"><div class="stat"><b>${wk}</b><span>Workouts this week</span></div><div class="stat"><b>${Object.keys(fin).length}</b><span>Total workouts</span></div><div class="stat"><b>${vol>=1000?(vol/1000).toFixed(1)+'t':vol}</b><span>Lifted (kg)</span></div></div>
+ <div><h2>This week</h2>${weekCard()}</div>
+ <div><h2>Body</h2>${weightCard()}</div>
  <div><h2>What I learned about you</h2><div class="card">${L.items.map(t=>`<div class="tip"><i>✦</i><div>${t}</div></div>`).join('')}</div></div>
  <div><h2>Recovery, last ${h.length||0} days</h2><div class="card"><div class="spark">${h.map((x,i)=>`<i style="height:${Math.max(5,x.recovery||0)}%;background:${col(zone(x.recovery))};animation-delay:${i*.04}s"></i>`).join('')||'<span class="mu sm">Fills in daily</span>'}</div></div></div>
  <div class="card sm mu">Your history is saved inside this app, so it stays yours even if your Whoop membership ends.</div></div>`}
 function vMe(){const p=P(),f=(id,l,v,t='text')=>`<label>${l}</label><input id="${id}" type="${t}" value="${v}">`;
  return `<div class="view">${head('Me','Profile and settings')}
- <div class="card">${f('p1','Name',p.name)}${f('p2','Goal',p.goal)}${f('p3','Wake time',p.wake,'time')}${f('p4','Water goal (ml)',p.water,'number')}${f('p5','Protein goal (g)',p.protein,'number')}${f('p6','Phone alerts topic (ntfy app, free)',p.ntfy)}
+ <div class="card">${f('p1','Name',p.name)}${f('p2','Goal',p.goal)}${f('p3','Wake time',p.wake,'time')}${f('p4','Water goal (ml)',p.water,'number')}${f('p5','Protein goal (g)',p.protein,'number')}${f('p7','Calorie goal (kcal)',p.cal,'number')}${f('p6','Phone alerts topic (ntfy app, free)',p.ntfy)}
  <button onclick="saveP()">Save</button><button class="s" onclick="askN()">Enable notifications</button><button class="s" onclick="notify('Pulse','Alerts work.')">Test alert</button></div>
  <div><h2>Manual Whoop reading</h2><div class="card"><div class="grid2"><div><label>Recovery %</label><input id="m1" type="number"></div><div><label>Strain</label><input id="m2" type="number" step="0.1"></div></div>
  <div class="grid2"><div><label>Sleep h</label><input id="m3" type="number" step="0.1"></div><div><label>Needed h</label><input id="m4" type="number" step="0.1"></div></div><button class="s" onclick="saveM()">Save reading</button></div></div>
@@ -108,6 +117,25 @@ function render(keep){document.querySelectorAll('#nav a').forEach(a=>a.classList
 function checkVersionChip(){const el=document.getElementById('vchip');if(el&&remote&&remote.version!==VERSION){el.className='chip up';el.textContent='Update '+remote.version}}
 function animate(){requestAnimationFrame(()=>requestAnimationFrame(()=>{document.querySelectorAll('.arc').forEach(a=>{a.style.strokeDashoffset=(+a.dataset.c)*(1-(+a.dataset.t))});
  document.querySelectorAll('[data-n]').forEach(el=>{const n=parseFloat(el.dataset.n);if(isNaN(n))return;const dec=el.dataset.d?1:0,s=el.dataset.s||'',t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);el.textContent=(n*e).toFixed(dec)+s;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}))}
+const MEALS=[['Chicken + rice',45,650],['Eggs x4 + bread',26,420],['Protein shake',30,200],['Tuna + salad',32,250]];
+function checkinCard(){const ci=DB.get('ci',{})[D0()];if(ci)return `<div class="card sm mu">Check-in saved: soreness ${ci.sore}/5, energy ${ci.energy}/5. <a onclick="resetCi()" style="color:var(--acc)">Change</a></div>`;
+ const row=(k)=>[1,2,3,4,5].map(n=>`<a class="${(tmpCi[k]===n)?'on':''}" onclick="ciSet('${k}',${n})">${n}</a>`).join('');
+ return `<div><h2>Morning check-in</h2><div class="card"><div class="sm mu">How sore are you? (1 fresh, 5 very sore)</div><div class="sets">${row('sore')}</div><div class="sm mu">How is your energy? (1 low, 5 high)</div><div class="sets">${row('energy')}</div><button onclick="ciSave()">Save check-in</button><div class="sm mu">Whoop cannot feel your body. Your answer adjusts today's workout.</div></div></div>`}
+let tmpCi={};
+function ciSet(k,n){tmpCi[k]=n;render(true)}
+function ciSave(){if(!tmpCi.sore||!tmpCi.energy){alert('Pick both: soreness and energy.');return}const c=DB.get('ci',{});c[D0()]={...tmpCi};DB.set('ci',c);tmpCi={};render(true)}
+function resetCi(){const c=DB.get('ci',{});delete c[D0()];DB.set('ci',c);render(true)}
+function meal(i){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()].protein=(l[D0()].protein||0)+MEALS[i][1];l[D0()].cal=(l[D0()].cal||0)+MEALS[i][2];DB.set('log',l);render(true)}
+function toggle(k){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()][k]=!l[D0()][k];DB.set('log',l);render(true)}
+function heatTip(){const h=new Date().getHours();return h>=11&&h<=16?'Dubai heat now: train indoors, drink 500 ml before you go out.':'Tip: add a pinch of salt to one water bottle on hot training days.'}
+function tomorrow(){const d=new Date();d.setDate(d.getDate()+1);const day=SPLIT[d.getDay()];const w=W||{};return `<div class="tip"><i>📅</i><div><b>${day==='Rest'?'Rest day':day+' day'}</b><div class="mu sm">${day==='Rest'?'Walk and stretch. Eat at maintenance plus protein.':'Plan will adapt to tomorrow\'s recovery.'} Bed by ${bed(w)} to start green.</div></div></div>`}
+function weekCard(){const ws=weekDates(),hs=DB.get('hist',{}),fin=DB.get('fin',{}),log=DB.get('log',{}),p=P();const wk=ws.filter(d=>fin[d]).length,rc=ws.map(d=>hs[d]?.recovery).filter(x=>x!=null),sl=ws.map(d=>hs[d]?.sleepHours).filter(x=>x!=null),pr=ws.filter(d=>(log[d]?.protein||0)>=p.protein*.9).length;
+ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;const sc=Math.min(100,wk*14+(avg(sl)?Math.min(30,(avg(sl)/8)*30):0)+pr*4),g=sc>=85?'A':sc>=70?'B':sc>=50?'C':'D';
+ return `<div class="card"><div class="top"><div><b>Week report</b><div class="mu sm">${wk} workouts · sleep ${avg(sl)?avg(sl).toFixed(1)+'h':'--'} · recovery ${avg(rc)?Math.round(avg(rc))+'%':'--'} · protein goal ${pr}/7 days</div></div><div style="font-size:42px;font-weight:800;color:var(--acc)">${g}</div></div></div>`}
+function weightCard(){const w=DB.get('wt',{}),ks=Object.keys(w).sort(),last=ks.length?w[ks[ks.length-1]]:null;let note='Log your weight a few mornings a week.';
+ if(ks.length>=2){const first=ks.find(k=>(new Date(ks[ks.length-1])-new Date(k))/864e5<=14)||ks[0],days=Math.max(1,(new Date(ks[ks.length-1])-new Date(first))/864e5),rate=(last-w[first])/days*7;note=`${rate>=0?'+':''}${rate.toFixed(2)} kg per week. Lean bulk target: +0.15 to +0.35. ${rate<0.1?'Eat 200 kcal more.':rate>0.4?'Too fast, cut 150 kcal.':'On track.'}`}
+ return `<div class="card"><b>Body weight</b> <span class="mu sm">${last?last+' kg':'no data'}</span><div class="mu sm" style="margin:6px 0">${note}</div><div class="grid2"><input id="wtin" type="number" step="0.1" placeholder="Today (kg)"><button onclick="saveWt()" style="margin:4px 0 12px">Save</button></div></div>`}
+function saveWt(){const v=parseFloat(document.getElementById('wtin').value);if(isNaN(v))return;const w=DB.get('wt',{});w[D0()]=v;DB.set('wt',w);render(true)}
 // ---------- actions ----------
 function go(t){tab=t;render()}
 function add(k,n){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()][k]=(l[D0()][k]||0)+n;DB.set('log',l);render(true)}
@@ -123,7 +151,7 @@ function restDone(){const f=DB.get('fin',{});f[D0()]=f[D0()]?undefined:{sets:0,v
 let rt=null,rEnd=0;
 function startRest(s){rEnd=Date.now()+s*1000;clearInterval(rt);const el=$('#rt');el.classList.add('on');const tick=()=>{const l=Math.ceil((rEnd-Date.now())/1000);if(l<=0){el.textContent='Rest over. Next set 💥';navigator.vibrate?.(200);clearInterval(rt);setTimeout(()=>el.classList.remove('on'),2500);return}el.textContent='Rest '+Math.floor(l/60)+':'+String(l%60).padStart(2,'0')+'  ·  tap to skip'};tick();rt=setInterval(tick,250)}
 function stopRest(){clearInterval(rt);$('#rt').classList.remove('on')}
-function saveP(){const g=i=>document.getElementById(i).value;DB.set('profile',{name:g('p1'),goal:g('p2'),wake:g('p3'),water:+g('p4'),protein:+g('p5'),ntfy:g('p6').trim()});go('today')}
+function saveP(){const g=i=>document.getElementById(i).value;DB.set('profile',{name:g('p1'),goal:g('p2'),wake:g('p3'),water:+g('p4'),protein:+g('p5'),cal:+g('p7'),ntfy:g('p6').trim()});go('today')}
 function saveM(){const g=i=>{const v=parseFloat(document.getElementById(i).value);return isNaN(v)?undefined:v};const d={recovery:g('m1'),strain:g('m2'),sleepHours:g('m3'),sleepNeededHours:g('m4'),updated:new Date().toISOString()};Object.keys(d).forEach(k=>d[k]===undefined&&delete d[k]);DB.set('manual',{data:d});load().then(()=>go('today'))}
 function askN(){Notification.requestPermission().then(r=>alert(r==='granted'?'Notifications on.':'On iPhone: add Pulse to the Home Screen first, then try again.'))}
 function exp(){const o={};for(const k in localStorage)if(k.startsWith('pulse.'))o[k]=localStorage[k];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='pulse-backup-'+D0()+'.json';a.click()}

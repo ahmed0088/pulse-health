@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.12.0';
+const VERSION='0.13.0';
 const CHANGELOG=[
+ {v:'0.13.0',d:'Dec 7',n:['Private Whoop data: when you are signed in, Pulse reads your numbers from your private cloud account first (public file is the fallback)']},
  {v:'0.12.0',d:'Dec 7',n:['Coach tab: chat with an AI coach in Egyptian Arabic that sees your recovery, sleep, food and training','Quick questions: train today, what to eat, when to sleep']},
  {v:'0.11.0',d:'Dec 7',n:['Progress photos: add body photos to a private timeline, saved only in your own login (never public, never edited, only resized)','Body check-in: weight, protein, training and recovery between your photos','Portion buttons now fit in one row']},
  {v:'0.10.0',d:'Dec 7',n:['Food system: every meal photo is saved with a thumbnail, verdict and coach comment','Daily food score, protein streak, meal gallery','Portion buttons (half, normal, one and a half) before you add a meal','New insight: how your protein affects tomorrow\'s recovery','Delete a meal with one tap']},
@@ -41,7 +42,7 @@ async function clPush(){if(!cu||!clOk)return;try{const o={};clKeys().forEach(k=>
 function clDirty(){if(!cu||!clOk)return;clearTimeout(clT);clT=setTimeout(clPush,2500)}
 function clMerge(a,b){if(a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)){const o={...a};for(const k in b)o[k]=k in a?clMerge(a[k],b[k]):b[k];return o}return b}
 async function clPull(){try{const s=await cl.fs.getDoc(clRef());if(s.exists()){const cloud=JSON.parse(s.data().blob||'{}');for(const k in cloud){const lv=localStorage.getItem(k);if(lv==null){localStorage.setItem(k,cloud[k]);continue}try{const m=clMerge(JSON.parse(cloud[k]),JSON.parse(lv));localStorage.setItem(k,JSON.stringify(m))}catch{}}}clOk=true;await clPush()}catch(e){clMsg='Cloud not reachable'}}
-function clStart(){clInit().then(c=>{c.au.onAuthStateChanged(c.auth,u=>{cu=u;clOk=false;if(u)clPull().then(()=>{DB.get('hist',{});render(true)});else render(true)})}).catch(()=>{})}
+function clStart(){clInit().then(c=>{c.au.onAuthStateChanged(c.auth,u=>{cu=u;clOk=false;if(u)clPull().then(()=>{privWhoop();DB.get('hist',{});render(true)});else render(true)})}).catch(()=>{})}
 const _dbset=DB.set;DB.set=(k,v)=>{_dbset(k,v);clDirty()};
 function loginSheet(){openSheetHtml(`<h1>Sign in</h1><div class="mu sm" style="margin-bottom:8px">Sign in once. Pulse then saves everything by itself and it follows you to any phone.</div><label>Email</label><input id="ln1" type="email" autocomplete="email" autocapitalize="off"><label>Password (6+ characters)</label><input id="ln2" type="password" autocomplete="current-password"><button onclick="clLogin(0)">Sign in</button><button class="s" onclick="clLogin(1)">Create account</button><button class="s" onclick="clGoogle()">Continue with Google</button><button class="s" onclick="closeSheet()">Later</button>`)}
 async function clLogin(up){const e=document.getElementById('ln1').value.trim(),p=document.getElementById('ln2').value;if(!e||p.length<6){alert('Enter your email and a password of 6+ characters.');return}try{const c=await clInit();await (up?c.au.createUserWithEmailAndPassword(c.auth,e,p):c.au.signInWithEmailAndPassword(c.auth,e,p));closeSheet()}catch(x){alert(({'auth/invalid-credential':'Wrong email or password. If you are new, tap Create account.','auth/email-already-in-use':'This email already has an account. Tap Sign in.','auth/weak-password':'Password is too short.','auth/invalid-email':'That email does not look right.'})[x.code]||('Could not sign in: '+(x.code||x.message)))}}
@@ -315,3 +316,9 @@ async function coachSend(t){const el=document.getElementById('cin');t=(t||(el&&e
  catch(e){const m=coachMsgs();m.push({r:'m',t:'مش قادر أرد دلوقتي. جرب كمان دقيقة.'});DB.set('coach',m.slice(-40))}
  coach.busy=0;render(true);scrollTo(0,document.body.scrollHeight)}
 (function(){const n=document.getElementById('nav'),me=n&&n.querySelector('[data-t=me]');if(n&&me&&!n.querySelector('[data-t=coach]')){const a=document.createElement('a');a.dataset.t='coach';a.innerHTML='<b>💬</b>Coach';a.onclick=()=>go('coach');n.insertBefore(a,me)}})();
+
+// ---------- Private Whoop data (Firestore, readable only when signed in) ----------
+const SYNC_UID='jonII668jJYgUKp47E6CwFKXdIO2';
+async function privWhoop(){try{const d=await cl.fs.getDoc(cl.fs.doc(cl.db,'users',SYNC_UID,'history','whoop_latest'));if(!d.exists())return;const p=JSON.parse(d.data().data||'{}');if(!p||p.recovery==null&&!(p.history||[]).length)return;
+ if(W&&W.updated&&p.updated&&new Date(W.updated)>new Date(p.updated))return;
+ const hist=DB.get('hist',{}),dd=(p.updated||'').slice(0,10)||D0();W=p;hist[dd]={...hist[dd],...pick(p)};(p.history||[]).forEach(h=>{hist[h.d]={...hist[h.d],...h}});DB.set('hist',hist);DB.set('lastW',W);render(true)}catch(e){}}

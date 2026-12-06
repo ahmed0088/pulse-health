@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.9.1';
+const VERSION='0.10.0';
 const CHANGELOG=[
+ {v:'0.10.0',d:'Dec 7',n:['Food system: every meal photo is saved with a thumbnail, verdict and coach comment','Daily food score, protein streak, meal gallery','Portion buttons (half, normal, one and a half) before you add a meal','New insight: how your protein affects tomorrow\'s recovery','Delete a meal with one tap']},
  {v:'0.9.1',d:'Dec 7',n:['Snap meal: fixed the stray file chooser and kept the result inside the Food card']},
  {v:'0.9.0',d:'Dec 7',n:['Snap meal: take a photo of your food and Pulse estimates calories, protein, carbs and fat, then tells you keep, adjust or cut for your lean bulk','One tap adds it to your food log']},
  {v:'0.8.0',d:'Dec 7',n:['Workouts now count by themselves from Whoop, nothing to tick','New: what drives YOUR recovery (sleep, hard days) learned from your own data','Smart flags: hard training on low recovery days, workout streak']},
@@ -137,7 +138,7 @@ function vToday(){const w=W||{},p=P(),z=zone(w.recovery),pl=plan(w),lg=DB.get('l
  ${checkinCard()}
  <div><h2>Coach</h2><div class="card">${tips(W).map(t=>`<div class="tip"><i>${t[0]}</i><div>${t[1]}</div></div>`).join('')}</div></div>
  <div><h2>Food</h2><div class="card"><div class="sm mu">Calories ${lg.cal||0} / ${autoCal().cal} kcal · Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.cal||0)/p.cal*100)}%"></i></div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
- <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div>${snapCard()}</div></div>
+ <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div>${foodStatus(lg,p)}${snapCard()}${mealList(lg)}</div></div>
  <div><h2>Habits</h2><div class="card"><div class="sm mu">Water ${lg.water||0} / ${p.water} ml</div><div class="bar"><i style="width:${Math.min(100,(lg.water||0)/p.water*100)}%"></i></div>
  <div class="btns"><button class="s" onclick="add('water',250)">+250 ml</button><button class="s" onclick="add('water',500)">+500 ml</button></div>
  <button class="s" onclick="toggle('creatine')" style="margin-top:10px">${lg.creatine?'Creatine taken ✓':'Creatine 5 g (daily)'}</button>
@@ -165,6 +166,7 @@ function vLearn(){const L=learned(),h=Object.values(DB.get('hist',{})).sort((a,b
  return `<div class="view">${head('Insights',L.n+' days saved')}
  <div class="grid3"><div class="stat"><b>${wk}</b><span>Workouts this week</span></div><div class="stat"><b>${Object.keys(fin).length}</b><span>Total workouts</span></div><div class="stat"><b>${vol>=1000?(vol/1000).toFixed(1)+'t':vol}</b><span>Lifted (kg)</span></div></div>
  <div><h2>This week</h2>${weekCard()}</div>
+ <div><h2>Food and recovery</h2><div class="card"><div class="tip"><i>🍽️</i><div>${foodInsights()}</div></div><div style="margin-top:10px">${gallery()}</div></div></div>
  <div><h2>What drives your recovery</h2><div class="card">${drivers().map(t=>`<div class="tip"><i>🔎</i><div>${t}</div></div>`).join('')}</div></div>
  <div><h2>Body</h2>${weightCard()}</div>
  <div><h2>What I learned about you</h2><div class="card">${L.items.map(t=>`<div class="tip"><i>✦</i><div>${t}</div></div>`).join('')}</div></div>
@@ -194,7 +196,7 @@ let tmpCi={};
 function ciSet(k,n){tmpCi[k]=n;render(true)}
 function ciSave(){if(!tmpCi.sore||!tmpCi.energy){alert('Pick both: soreness and energy.');return}const c=DB.get('ci',{});c[D0()]={...tmpCi};DB.set('ci',c);tmpCi={};render(true)}
 function resetCi(){const c=DB.get('ci',{});delete c[D0()];DB.set('ci',c);render(true)}
-function meal(i){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()].protein=(l[D0()].protein||0)+MEALS[i][1];l[D0()].cal=(l[D0()].cal||0)+MEALS[i][2];DB.set('log',l);render(true)}
+function meal(i){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()].n=(l[D0()].n||0)+1;l[D0()].protein=(l[D0()].protein||0)+MEALS[i][1];l[D0()].cal=(l[D0()].cal||0)+MEALS[i][2];DB.set('log',l);render(true)}
 function toggle(k){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()][k]=!l[D0()][k];DB.set('log',l);render(true)}
 function heatTip(){const h=new Date().getHours();return h>=11&&h<=16?'Dubai heat now: train indoors, drink 500 ml before you go out.':'Tip: add a pinch of salt to one water bottle on hot training days.'}
 function tomorrow(){const d=new Date();d.setDate(d.getDate()+1);const day=SPLIT[d.getDay()];const w=W||{};return `<div class="tip"><i>📅</i><div><b>${day==='Rest'?'Rest day':day+' day'}</b><div class="mu sm">${day==='Rest'?'Walk and stretch. Eat at maintenance plus protein.':'Plan will adapt to tomorrow\'s recovery.'} Bed by ${bed(w)} to start green.</div></div></div>`}
@@ -241,12 +243,27 @@ function snapCard(){const b=`<input id="snapIn" type="file" accept="image/*" cap
  if(!snapSt)return b;
  if(snapSt.busy)return b+`<div class="sm mu" style="margin-top:8px">Reading your meal... the first photo can take up to a minute.</div>`;
  if(snapSt.err)return b+`<div class="sm" style="margin-top:8px;color:#ff5a6a">${snapSt.err}</div>`;
- const r=snapSt.r,c={keep:'#34f0a1',adjust:'#ffc94d',cut:'#ff5a6a'}[r.verdict]||'#ffc94d';
- return b+`<div class="card sm" style="margin-top:10px;border-color:${c}"><b style="color:${c}">${String(r.verdict).toUpperCase()}</b> · ${Math.round(r.kcal)} kcal · P ${Math.round(r.protein)} · C ${Math.round(r.carbs)} · F ${Math.round(r.fat)}<div class="mu" style="margin:6px 0">${(r.items||[]).map(i=>i.name).join(', ')}</div><div>${r.advice||''}</div>${snapSt.added?'<div class="mu" style="margin-top:6px">Added to your log</div>':'<button class="s" style="width:100%;margin-top:8px" onclick="snapAdd()">Add to my log</button>'}</div>`}
-function snapImg(f){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7).split(',')[1])};im.onerror=no;im.src=u})}
+ const r=snapScaled(),k=snapSt.k||1,c={keep:'#34f0a1',adjust:'#ffc94d',cut:'#ff5a6a'}[r.verdict]||'#ffc94d';
+ return b+`<div class="card sm" style="margin-top:10px;border-color:${c}"><b style="color:${c}">${String(r.verdict).toUpperCase()}</b> · ${Math.round(r.kcal)} kcal · P ${Math.round(r.protein)} · C ${Math.round(r.carbs)} · F ${Math.round(r.fat)}<div class="mu" style="margin:6px 0">${(snapSt.r.items||[]).map(i=>i.name).join(', ')}</div><div>${r.advice||''}</div><div class="btns" style="margin-top:8px">${[[.5,'Half'],[1,'Normal'],[1.5,'1.5x']].map(x=>`<button class="s" style="${k===x[0]?'border-color:#34f0a1':''}" onclick="snapK(${x[0]})">${x[1]}</button>`).join('')}</div>${snapSt.added?'<div class="mu" style="margin-top:6px">Added to your log</div>':'<button class="s" style="width:100%;margin-top:8px" onclick="snapAdd()">Add to my log</button>'}</div>`}
+function snapImg(f){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);const q=document.createElement('canvas');q.width=96;q.height=Math.round(96*c.height/c.width);q.getContext('2d').drawImage(c,0,0,q.width,q.height);ok({b:c.toDataURL('image/jpeg',.7).split(',')[1],th:q.toDataURL('image/jpeg',.5)})};im.onerror=no;im.src=u})}
 async function snapGo(el){const f=el.files&&el.files[0];if(!f)return;snapSt={busy:1};render(true);
- try{const image=await snapImg(f),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),100000);
+ try{const sm=await snapImg(f),image=sm.b,ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),100000);
   const r=await fetch(SNAP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({image,mime:'image/jpeg'}),signal:ctl.signal});clearTimeout(t);
-  const j=await r.json();if(!r.ok||j.error)throw new Error('x');snapSt={r:j}}catch(e){snapSt={err:'Could not read the photo. Try again in a minute.'}}
+  const j=await r.json();if(!r.ok||j.error)throw new Error('x');snapSt={r:j,th:sm.th,k:1}}catch(e){snapSt={err:'Could not read the photo. Try again in a minute.'}}
  render(true)}
-function snapAdd(){if(!snapSt||!snapSt.r||snapSt.added)return;const r=snapSt.r,l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()].protein=(l[D0()].protein||0)+Math.round(r.protein);l[D0()].cal=(l[D0()].cal||0)+Math.round(r.kcal);DB.set('log',l);snapSt.added=1;render(true)}
+function snapScaled(){const r=snapSt.r,k=snapSt.k||1;return{...r,kcal:r.kcal*k,protein:r.protein*k,carbs:r.carbs*k,fat:r.fat*k}}
+function snapK(k){if(snapSt&&snapSt.r&&!snapSt.added){snapSt.k=k;render(true)}}
+function coachMeal(r,lg,p){const t=autoCal().cal,left=t-(lg.cal||0),pl=p.protein-(lg.protein||0);let m=r.advice||'';if(r.protein>=35)m+=' Strong protein hit.';if(pl>0&&left>0)m+=' Left today: '+Math.round(left)+' kcal and '+Math.round(pl)+' g protein.';return m.trim()}
+function snapAdd(){if(!snapSt||!snapSt.r||snapSt.added)return;const r=snapScaled(),p=P(),l=DB.get('log',{});const lg=l[D0()]=l[D0()]||{};lg.protein=(lg.protein||0)+Math.round(r.protein);lg.cal=(lg.cal||0)+Math.round(r.kcal);lg.n=(lg.n||0)+1;
+ (lg.meals=lg.meals||[]).push({id:Date.now(),t:new Date().toTimeString().slice(0,5),name:(snapSt.r.items||[]).map(i=>i.name).slice(0,3).join(', ')||'Meal',cal:Math.round(r.kcal),p:Math.round(r.protein),c:Math.round(r.carbs),f:Math.round(r.fat),v:r.verdict,a:coachMeal(r,lg,p),th:snapSt.th});
+ Object.keys(l).forEach(d=>{if((Date.now()-new Date(d+'T12:00:00'))/864e5>21&&l[d].meals)l[d].meals.forEach(m=>delete m.th)});
+ DB.set('log',l);snapSt.added=1;render(true)}
+function delMeal(id){const l=DB.get('log',{}),lg=l[D0()];if(!lg||!lg.meals)return;const m=lg.meals.find(x=>x.id===id);if(!m)return;lg.meals=lg.meals.filter(x=>x.id!==id);lg.cal=Math.max(0,(lg.cal||0)-m.cal);lg.protein=Math.max(0,(lg.protein||0)-m.p);lg.n=Math.max(0,(lg.n||1)-1);DB.set('log',l);render(true)}
+const VC={keep:'#34f0a1',adjust:'#ffc94d',cut:'#ff5a6a'};
+function mealList(lg){const ms=lg.meals||[];if(!ms.length)return '';return `<div style="margin-top:12px">${ms.slice().reverse().map(m=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #1b2430">${m.th?`<img src="${m.th}" alt="" style="width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none">`:'<div style="width:48px;height:48px;border-radius:10px;background:#1b2430;flex:none"></div>'}<div style="min-width:0;flex:1"><div class="sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b style="color:${VC[m.v]||'#ffc94d'}">${m.t}</b> ${m.name}</div><div class="mu sm">${m.cal} kcal · P ${m.p} · C ${m.c} · F ${m.f}</div><div class="mu sm">${m.a||''}</div></div><button class="s" style="width:36px;flex:none;padding:6px" onclick="delMeal(${m.id})">×</button></div>`).join('')}</div>`}
+function foodScore(lg,p){if(!lg||!(lg.cal||lg.protein))return null;const t=autoCal().cal,ratio=(lg.cal||0)/t;return Math.round(Math.min(1,(lg.protein||0)/p.protein)*50+30*(1-Math.min(1,Math.abs(1-ratio)/0.4))+20*Math.min(1,(lg.water||0)/p.water))}
+function proteinStreak(){const L=DB.get('log',{}),p=P();let n=0,d=new Date();if(!((L[D0()]||{}).protein>=p.protein*.9))d.setDate(d.getDate()-1);for(let i=0;i<60;i++){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if((L[k]||{}).protein>=p.protein*.9){n++;d.setDate(d.getDate()-1)}else break}return n}
+function foodStatus(lg,p){const sc=foodScore(lg,p),st=proteinStreak();return `<div class="sm" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip" style="color:${sc==null?'#8a97a8':sc>=80?'#34f0a1':sc>=55?'#ffc94d':'#ff5a6a'}">Food score ${sc==null?'--':sc}</span><span class="chip">🔥 Protein streak ${st} day${st==1?'':'s'}</span></div>`}
+function foodInsights(){const L=DB.get('log',{}),H=DB.get('hist',{}),p=P(),a=[],b=[];Object.keys(L).forEach(d=>{if(L[d].protein==null)return;const nx=new Date(d+'T12:00:00');nx.setDate(nx.getDate()+1);const k=nx.getFullYear()+'-'+String(nx.getMonth()+1).padStart(2,'0')+'-'+String(nx.getDate()).padStart(2,'0'),r=H[k]&&H[k].recovery;if(r==null)return;(L[d].protein>=p.protein*.9?a:b).push(r)});const av=x=>Math.round(x.reduce((s,y)=>s+y,0)/x.length);
+ if(a.length>=3&&b.length>=3)return `On days you hit your protein, next-day recovery averages ${av(a)}%. On other days it is ${av(b)}%.`;return 'Log protein for a few more days. Pulse will then show how food changes your next-day recovery.'}
+function gallery(){const L=DB.get('log',{}),o=[];Object.keys(L).sort().reverse().forEach(d=>(L[d].meals||[]).slice().reverse().forEach(m=>{if(m.th&&o.length<18)o.push([d,m])}));if(!o.length)return '<div class="mu sm">Your meal photos will show here after you snap a meal.</div>';return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${o.map(x=>`<div style="position:relative"><img src="${x[1].th}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:2px solid ${VC[x[1].v]||'#ffc94d'}"><div class="sm mu" style="text-align:center">${x[0].slice(5)} · ${x[1].cal}</div></div>`).join('')}</div>`}

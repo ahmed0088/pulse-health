@@ -19,8 +19,28 @@ async function ask(model, b64, mime) {
   const t = j.candidates[0].content.parts.map(p => p.text || '').join('');
   return JSON.parse(t);
 }
+const GYM = `You look at one or more photos of a gym. Identify which equipment is present.
+Reply with JSON only: {"equipment":[...],"other":[...],"note":str}.
+"equipment" may only use these keys: barbell (barbells with a rack or plates), dumbbells, bench (flat or adjustable bench), cables (cable stack, pulley, lat pulldown), machines (selectorised or plate-loaded machines such as leg press, chest press, leg curl), pullup (pull-up bar or assisted pull-up station), kettlebell.
+"other" lists up to 8 other notable items you can see as short names (for example "smith machine", "leg extension machine", "treadmill").
+Only include what you can actually see. "note" is one short sentence, or an empty string.`;
+const KEYS = ['barbell','dumbbells','bench','cables','machines','pullup','kettlebell'];
+async function gym(images) {
+  const parts = [{ text: GYM }].concat(images.slice(0, 4).map(b => ({ inline_data: { mime_type: 'image/jpeg', data: b } })));
+  let err;
+  for (const m of MODELS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error && j.error.message || 'gemini ' + r.status);
+      const o = JSON.parse(j.candidates[0].content.parts.map(p => p.text || '').join(''));
+      return { equipment: (o.equipment || []).filter(k => KEYS.includes(k)), other: (o.other || []).map(String).slice(0, 8), note: String(o.note || '').slice(0, 200) };
+    } catch (e) { err = e; }
+  }
+  throw err;
+}
 const COACH = `You are "Coach", the in-app health coach inside Pulse for Ahmed (lean bulk, 168 cm, about 73 kg, 2800 kcal and 140 g protein per day, trains Mon-Sat push/pull/legs, has Whoop and Apple Watch).
-Speak friendly Egyptian Arabic (Arabic letters, casual, warm like a good gym buddy). Keep every reply short: 1 to 4 short sentences. Use the context numbers when they help, never invent numbers. If recovery is low (under 34) advise light training or rest. Give practical food and training advice. Never diagnose; for pain, dizziness or chest symptoms tell him to see a doctor. If he writes English, reply in English.`;
+His standing physique goals: lean bulk plus a V-taper (wide lats, round lateral delts, upper chest, small lean waist). Mention it when relevant, e.g. pull-ups, pulldowns, lateral raises, incline press, and keeping the waist lean.\nSpeak friendly Egyptian Arabic (Arabic letters, casual, warm like a good gym buddy). Keep every reply short: 1 to 4 short sentences. Use the context numbers when they help, never invent numbers. If recovery is low (under 34) advise light training or rest. Give practical food and training advice. Never diagnose; for pain, dizziness or chest symptoms tell him to see a doctor. If he writes English, reply in English.`;
 async function chat(messages, ctx) {
   const contents = messages.slice(-12).map(m => ({ role: m.r === 'm' ? 'model' : 'user', parts: [{ text: String(m.t || '').slice(0, 1500) }] }));
   const body = { systemInstruction: { parts: [{ text: COACH + '\nContext now (JSON): ' + JSON.stringify(ctx || {}).slice(0, 3000) }] }, contents };
@@ -47,6 +67,10 @@ http.createServer((req, res) => {
       if (req.url.startsWith('/chat')) {
         if (!Array.isArray(parsed.messages) || !parsed.messages.length) return send(res, 400, { error: 'no messages' });
         try { return send(res, 200, { reply: await chat(parsed.messages, parsed.ctx) }); } catch (e) { return send(res, 502, { error: String(e.message || e) }); }
+      }
+      if (req.url.startsWith('/gym')) {
+        if (!Array.isArray(parsed.images) || !parsed.images.length) return send(res, 400, { error: 'no images' });
+        try { return send(res, 200, await gym(parsed.images.map(String))); } catch (e) { return send(res, 502, { error: String(e.message || e) }); }
       }
       const { image, mime } = parsed;
       if (!image) return send(res, 400, { error: 'no image' });

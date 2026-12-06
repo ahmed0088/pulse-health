@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.6.0';
+const VERSION='0.7.0';
 const CHANGELOG=[
+ {v:'0.7.0',d:'Dec 6',n:['Auto deload: after 3 low-recovery days or a falling HRV, Pulse lowers your training by itself','Auto calorie target that follows your weight gain speed','Bedtime coach: sleep debt this week and tonight bedtime','Nothing to type: it all comes from Whoop and your weight log']},
  {v:'0.6.0',d:'Dec 6',n:['Login and cloud save: sign in once and everything saves by itself, on every device and after reinstalling','Real Whoop data: 14 days of history, HRV and resting HR','Apple Health setup note: allow large data sharing in Settings']},
  {v:'0.5.0',d:'Dec 6',n:['Apple Watch / Apple Health: connect with a free built-in Shortcut (steps, active energy, resting HR, weight), merged with Whoop','Motivation art banner that changes with your recovery color and a new quote each day','Cooler look: glass cards, glow and shine on buttons','Roadmap: meal photo analysis, login and cloud history']},
  {v:'0.4.1',d:'Dec 6',n:['Updates now arrive right away: no more old version stuck on the phone']},
@@ -10,7 +11,7 @@ const CHANGELOG=[
 const $=s=>document.querySelector(s),app=$('#app');
 const DB={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('pulse.'+k))??d}catch{return d}},set:(k,v)=>localStorage.setItem('pulse.'+k,JSON.stringify(v))};
 const D0=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const DEF={name:'Ahmed',wake:'06:30',water:3000,protein:140,cal:2800,ntfy:'',goal:'Lean bulk'};
+const DEF={name:'Ahmed',wake:'06:30',water:3000,protein:140,cal:2800,ntfy:'pulse-ahmed-x7q2',goal:'Lean bulk'};
 const P=()=>({...DEF,...DB.get('profile',{})});
 let W=null,tab='today',remote=null;
 const zone=r=>r==null?'y':r>=67?'g':r>=34?'y':'r',zname={g:'Green',y:'Yellow',r:'Red'};
@@ -59,13 +60,32 @@ const LIFTS={
  Pull:[['Pull-ups or lat pulldown','🦍',4,'6-10','Pull elbows to your back pockets.',0],['Barbell row','🏋️',4,'8','Flat back, pull to the belly button.',30],['Seated cable row','💪',3,'10-12','Pause one second at the chest.',25],['Rear delt fly','⚡',3,'15','Light weight, feel the back of the shoulder.',5],['Biceps curl','🔥',3,'10-12','No swinging, slow lowering.',10]],
  Legs:[['Squat','🦵',4,'6-8','Knees out, hit depth, brace your core.',30],['Romanian deadlift','🏋️',3,'8-10','Hinge at the hips, feel the hamstrings stretch.',30],['Leg press','💪',3,'10-12','Do not lock the knees at the top.',60],['Leg curl','⚡',3,'12','Slow on the way back.',20],['Calf raise','🔥',4,'12-15','Full stretch, pause at the top.',30]]};
 const QD=new URLSearchParams(location.search).get('day');
+
+// ---------- auto coach (no input needed) ----------
+function recentDays(n){const h=DB.get('hist',{});return Object.keys(h).filter(k=>k<=D0()).sort().slice(-n).map(k=>h[k])}
+function deload(){const r=recentDays(3).filter(x=>x.recovery!=null);let why='';
+ if(r.length>=3&&r.every(x=>x.recovery<50))why='3 days of low recovery in a row';
+ const all=recentDays(10).filter(x=>x.hrv!=null);if(!why&&all.length>=6){const rec=all.slice(-3),old=all.slice(0,-3),a=v=>v.reduce((t,x)=>t+x.hrv,0)/v.length;if(a(rec)<a(old)*0.8)why='HRV is down '+Math.round((1-a(rec)/a(old))*100)+'% vs your usual'}
+ return why}
+function autoCal(){const p=P(),w=DB.get('wt',{}),ks=Object.keys(w).sort();let cal=+p.cal||2800,why='your goal';
+ if(ks.length>=2){const last=ks[ks.length-1],first=ks.find(k=>(new Date(last)-new Date(k))/864e5<=14)||ks[0],days=(new Date(last)-new Date(first))/864e5;if(days>=7){const rate=(w[last]-w[first])/days*7;if(rate<0.1){cal+=150;why='gaining only '+rate.toFixed(2)+' kg/week'}else if(rate>0.4){cal-=150;why='gaining fast ('+rate.toFixed(2)+' kg/week)'}else why='on track ('+rate.toFixed(2)+' kg/week)'}}
+ return{cal,why}}
+function bedtime(){const p=P(),hs=recentDays(7).filter(x=>x.sleepHours!=null&&x.sleepNeededHours!=null);if(!hs.length)return null;
+ const debt=hs.reduce((t,x)=>t+Math.max(0,x.sleepNeededHours-x.sleepHours),0),need=hs[hs.length-1].sleepNeededHours,[wh,wm]=(p.wake||'06:30').split(':').map(Number);
+ let m=wh*60+wm-Math.round((need+0.4)*60);m=((m%1440)+1440)%1440;return{debt,bed:String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),n:hs.length}}
+function autoCoach(){const d=deload(),a=autoCal(),b=bedtime(),L=[];
+ if(d)L.push(['🛑','Auto deload: '+d+'. Training is lowered today.']);
+ if(b)L.push(['🌙','Sleep debt '+b.debt.toFixed(1)+' h over '+b.n+' days. Be in bed by '+b.bed+' tonight.']);
+ L.push(['🍽️','Calorie target '+a.cal+' kcal ('+a.why+').']);
+ return `<div><h2>Auto coach</h2><div class="card">${L.map(x=>`<div class="tip"><i>${x[0]}</i><div>${x[1]}</div></div>`).join('')}</div></div>`}
 function plan(w,date=new Date()){if(QD!==null)date={getDay:()=>+QD};
   let z=zone(w?.recovery);const ci=DB.get('ci',{})[D0()],day=SPLIT[date.getDay()];let adj='';
   if(ci&&(ci.sore>=4||ci.energy<=2)){if(z==='g'){z='y';adj=' Your check-in says sore or tired, so I lowered it one level.'}else if(z==='y'&&ci.sore>=5){z='r';adj=' Very sore, so today is easy.'}}
   else if(ci&&ci.sore<=2&&ci.energy>=4&&z==='y'&&(w?.recovery||0)>=55){z='g';adj=' You feel fresh, so I raised it one level.'}
+  const dl=deload();if(dl&&z==='g'){z='y';adj+=' Auto deload ('+dl+'), so I lowered it one level.'}else if(dl&&z==='y')adj+=' Auto deload ('+dl+'): fewer sets today.';
   if(day==='Rest')return{z,day,rest:true,title:'Rest and recover',sub:'No lifting today. Walk 30 min, stretch 10 min.',ex:[]};
   if(z==='r')return{z,day,rest:true,title:'Easy day',sub:'Recovery is low, so skip the planned '+day+' session. Walk 30-40 min, stretch 15 min, early night.'+adj,ex:[]};
-  const ex=LIFTS[day].map(([n,i,s,r,c,kg],ix)=>({id:n,ico:i,sets:z==='y'?Math.max(2,s-1):s,reps:r,cue:c,kg0:kg,ix}));
+  const ex=LIFTS[day].map(([n,i,s,r,c,kg],ix)=>({id:n,ico:i,sets:z==='y'?Math.max(2,s-(dl?2:1)):s,reps:r,cue:c,kg0:kg,ix}));
   return{z,day,title:day+(z==='g'?': go heavy':': controlled'),sub:(z==='g'?'Recovery is high. Push the main lifts hard, last set close to failure.':'Recovery is medium. One less set per lift, leave 2 reps in the tank.')+adj,ex};
 }
 const bed=w=>{const need=(w?.sleepNeededHours||8)+.25,[h,m]=P().wake.split(':').map(Number);let t=((h*60+m-Math.round(need*60))%1440+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
@@ -96,10 +116,10 @@ function vToday(){const w=W||{},p=P(),z=zone(w.recovery),pl=plan(w),lg=DB.get('l
  ${banner(z)}
  ${signCard()} <div class="card hero"><div class="glow" style="--acc:${col(z)}"></div>${ring(w.recovery,z,'RECOVERY · '+zname[z].toUpperCase())}</div>
  <div class="card do" style="--acc:${col(z)}"><span class="pill">DO THIS TODAY</span><div class="big">${pl.title}</div><div class="mu">${pl.sub}</div><button onclick="go('train')" style="margin-top:12px">${pl.rest?'See plan':'Start workout'}</button></div>
- <div><div class="grid3"><div class="stat"><b data-n="${w.strain??''}" data-d="1">--</b><span>Strain</span></div><div class="stat"><b data-n="${w.sleepHours!=null?w.sleepHours.toFixed(1):''}" data-d="1" data-s="h">--</b><span>Sleep</span></div><div class="stat"><b data-n="${w.sleepPerformance??''}" data-s="%">--</b><span>Sleep score</span></div></div>${extra}${ahCard()}</div>
+ <div><div class="grid3"><div class="stat"><b data-n="${w.strain??''}" data-d="1">--</b><span>Strain</span></div><div class="stat"><b data-n="${w.sleepHours!=null?w.sleepHours.toFixed(1):''}" data-d="1" data-s="h">--</b><span>Sleep</span></div><div class="stat"><b data-n="${w.sleepPerformance??''}" data-s="%">--</b><span>Sleep score</span></div></div>${extra}${autoCoach()}${ahCard()}</div>
  ${checkinCard()}
  <div><h2>Coach</h2><div class="card">${tips(W).map(t=>`<div class="tip"><i>${t[0]}</i><div>${t[1]}</div></div>`).join('')}</div></div>
- <div><h2>Food</h2><div class="card"><div class="sm mu">Calories ${lg.cal||0} / ${p.cal} kcal · Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.cal||0)/p.cal*100)}%"></i></div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
+ <div><h2>Food</h2><div class="card"><div class="sm mu">Calories ${lg.cal||0} / ${autoCal().cal} kcal · Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.cal||0)/p.cal*100)}%"></i></div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
  <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div></div></div>
  <div><h2>Habits</h2><div class="card"><div class="sm mu">Water ${lg.water||0} / ${p.water} ml</div><div class="bar"><i style="width:${Math.min(100,(lg.water||0)/p.water*100)}%"></i></div>
  <div class="btns"><button class="s" onclick="add('water',250)">+250 ml</button><button class="s" onclick="add('water',500)">+500 ml</button></div>

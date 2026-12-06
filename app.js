@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.7.0';
+const VERSION='0.8.0';
 const CHANGELOG=[
+ {v:'0.8.0',d:'Dec 7',n:['Workouts now count by themselves from Whoop, nothing to tick','New: what drives YOUR recovery (sleep, hard days) learned from your own data','Smart flags: hard training on low recovery days, workout streak']},
  {v:'0.7.0',d:'Dec 6',n:['Auto deload: after 3 low-recovery days or a falling HRV, Pulse lowers your training by itself','Auto calorie target that follows your weight gain speed','Bedtime coach: sleep debt this week and tonight bedtime','Nothing to type: it all comes from Whoop and your weight log']},
  {v:'0.6.0',d:'Dec 6',n:['Login and cloud save: sign in once and everything saves by itself, on every device and after reinstalling','Real Whoop data: 14 days of history, HRV and resting HR','Apple Health setup note: allow large data sharing in Settings']},
  {v:'0.5.0',d:'Dec 6',n:['Apple Watch / Apple Health: connect with a free built-in Shortcut (steps, active energy, resting HR, weight), merged with Whoop','Motivation art banner that changes with your recovery color and a new quote each day','Cooler look: glass cards, glow and shine on buttons','Roadmap: meal photo analysis, login and cloud history']},
@@ -49,7 +50,7 @@ async function load(){ahImport();
   if(fresh){W=fresh;const d=(fresh.updated||'').slice(0,10)||D0();hist[d]={...hist[d],...pick(fresh)};(fresh.history||[]).forEach(h=>{hist[h.d]={...hist[h.d],...h}});DB.set('hist',hist)}
   const m=DB.get('manual',null);if(m&&(!W||new Date(m.data.updated)>new Date(W.updated||0))){W={...(W||{}),...m.data,source:'manual'};hist[D0()]={...hist[D0()],...pick(W)};DB.set('hist',hist)}
   if(!W)W=DB.get('lastW',null);else DB.set('lastW',W);
-  render();alerts();checkVersion();if(!cl)clStart();
+  autoFin();render();alerts();checkVersion();if(!cl)clStart();
 }
 async function checkVersion(){try{remote=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()}catch{return}
   const el=document.getElementById('vchip');if(el&&remote.version!==VERSION){el.className='chip up';el.textContent='Update '+remote.version}}
@@ -78,6 +79,20 @@ function autoCoach(){const d=deload(),a=autoCal(),b=bedtime(),L=[];
  if(b)L.push(['🌙','Sleep debt '+b.debt.toFixed(1)+' h over '+b.n+' days. Be in bed by '+b.bed+' tonight.']);
  L.push(['🍽️','Calorie target '+a.cal+' kcal ('+a.why+').']);
  return `<div><h2>Auto coach</h2><div class="card">${L.map(x=>`<div class="tip"><i>${x[0]}</i><div>${x[1]}</div></div>`).join('')}</div></div>`}
+
+// ---------- v0.8 auto insights ----------
+function autoFin(){const h=DB.get('hist',{}),f=DB.get('fin',{});let ch=false;for(const d in h){const ws=h[d].workouts||[];if(ws.some(x=>/strength|weight|lift/i.test(x.type||'')&&(x.durationMin||0)>=20)&&!f[d]){f[d]={sets:0,vol:0,day:'Whoop',auto:true};ch=true}}if(ch)DB.set('fin',f)}
+function slope(p){const n=p.length;if(n<6)return null;const mx=p.reduce((t,a)=>t+a[0],0)/n,my=p.reduce((t,a)=>t+a[1],0)/n;let sxx=0,sxy=0,syy=0;p.forEach(a=>{sxx+=(a[0]-mx)**2;sxy+=(a[0]-mx)*(a[1]-my);syy+=(a[1]-my)**2});if(!sxx||!syy)return null;return{m:sxy/sxx,r:sxy/Math.sqrt(sxx*syy)}}
+function drivers(){const h=DB.get('hist',{}),ks=Object.keys(h).sort(),o=[];
+ const sp=ks.filter(k=>h[k].sleepHours!=null&&h[k].recovery!=null).map(k=>[h[k].sleepHours,h[k].recovery]),a=slope(sp);
+ if(a&&a.r>0.3)o.push('Every extra hour of sleep adds about '+Math.round(a.m)+' recovery points for you ('+sp.length+' days of data).');
+ const sp2=[];ks.forEach((k,i)=>{if(i&&h[ks[i-1]].strain!=null&&h[k].recovery!=null&&(new Date(k)-new Date(ks[i-1]))/864e5===1)sp2.push([h[ks[i-1]].strain,h[k].recovery])});const b=slope(sp2);
+ if(b&&b.r<-0.25)o.push('After a day with strain 14+, your recovery next day is about '+Math.round(Math.abs(b.m)*5)+' points lower than after a light day.');
+ const bad=ks.slice(-14).filter(k=>h[k].recovery!=null&&h[k].recovery<45&&(h[k].workouts||[]).some(x=>(x.strain||0)>=8));
+ if(bad.length>=2)o.push('You trained hard on '+bad.length+' low-recovery days in the last 2 weeks. Those are the days to go lighter.');
+ const f=DB.get('fin',{});let st=0;const d=new Date();for(let i=0;i<60;i++){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(f[k])st++;else if(i>0||false)break;d.setDate(d.getDate()-1)}
+ if(st>=3)o.push('Workout streak: '+st+' days in a row. Remember a rest day is part of the plan.');
+ return o.length?o:['I need about a week of Whoop data to find what drives your recovery.']}
 function plan(w,date=new Date()){if(QD!==null)date={getDay:()=>+QD};
   let z=zone(w?.recovery);const ci=DB.get('ci',{})[D0()],day=SPLIT[date.getDay()];let adj='';
   if(ci&&(ci.sore>=4||ci.energy<=2)){if(z==='g'){z='y';adj=' Your check-in says sore or tired, so I lowered it one level.'}else if(z==='y'&&ci.sore>=5){z='r';adj=' Very sore, so today is easy.'}}
@@ -148,6 +163,7 @@ function vLearn(){const L=learned(),h=Object.values(DB.get('hist',{})).sort((a,b
  return `<div class="view">${head('Insights',L.n+' days saved')}
  <div class="grid3"><div class="stat"><b>${wk}</b><span>Workouts this week</span></div><div class="stat"><b>${Object.keys(fin).length}</b><span>Total workouts</span></div><div class="stat"><b>${vol>=1000?(vol/1000).toFixed(1)+'t':vol}</b><span>Lifted (kg)</span></div></div>
  <div><h2>This week</h2>${weekCard()}</div>
+ <div><h2>What drives your recovery</h2><div class="card">${drivers().map(t=>`<div class="tip"><i>🔎</i><div>${t}</div></div>`).join('')}</div></div>
  <div><h2>Body</h2>${weightCard()}</div>
  <div><h2>What I learned about you</h2><div class="card">${L.items.map(t=>`<div class="tip"><i>✦</i><div>${t}</div></div>`).join('')}</div></div>
  <div><h2>Recovery, last ${h.length||0} days</h2><div class="card"><div class="spark">${h.map((x,i)=>`<i style="height:${Math.max(5,x.recovery||0)}%;background:${col(zone(x.recovery))};animation-delay:${i*.04}s"></i>`).join('')||'<span class="mu sm">Fills in daily</span>'}</div></div></div>

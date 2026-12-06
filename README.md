@@ -1,4 +1,4 @@
-# Pulse - Whoop coach (v0.10.0)
+# Pulse - Whoop coach (v0.11.0)
 Phone-first PWA on GitHub Pages. Reads `whoop.json` (synced from Whoop), keeps logs locally, gives advice and warnings, pushes alerts via ntfy.
 Install on iPhone: Safari > Share > Add to Home Screen.
 Roadmap: daily Whoop sync into `whoop.json`, 14-day history, Firebase sync, weekly review, Arabic UI.
@@ -8,3 +8,6 @@ Photo of a meal -> small proxy in `server/` (free Render service, key kept in an
 
 ## Food system (v0.10.0)
 Meals from Snap meal are saved with a small thumbnail, verdict and coach comment. Daily food score (protein 50, calories 30, water 20), protein streak, meal gallery, and an insight linking protein to next-day recovery. Thumbnails are kept 21 days and sync with the rest of your data to your private cloud save.
+
+## Progress photos (v0.11.0)
+Private body-photo timeline. Photos are stored only in your own Firebase account (Firestore, `users/{uid}/history/pf_*` and `pt_*`), readable only when you are signed in. They are never in this repo, never public, never sent to any AI, and only resized (never edited). The body check-in compares weight, protein, training and recovery between photos using numbers only.

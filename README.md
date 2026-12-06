@@ -1,4 +1,4 @@
-# Pulse - Whoop coach (v0.16.1)
+# Pulse - Whoop coach (v0.17.0)
 Phone-first PWA on GitHub Pages. Reads `whoop.json` (synced from Whoop), keeps logs locally, gives advice and warnings, pushes alerts via ntfy.
 Install on iPhone: Safari > Share > Add to Home Screen.
 Roadmap: daily Whoop sync into `whoop.json`, 14-day history, Firebase sync, weekly review, Arabic UI.
@@ -23,3 +23,6 @@ Every exercise has a How to panel: muscles worked, three form steps, and an anat
 
 ## Design system (v0.16.0)
 Six themes (Me tab, saved on the device), rounded tabular numerals, glow rings, and light haptic taps on iPhone (Safari 17.4+).
+
+## Snap your gym and V-taper (v0.17.0)
+Train tab: photograph your gym (1 to 4 photos). They go through the Render proxy `/gym` endpoint to free Gemini, which returns the equipment list; you confirm and it replaces the checklist. Gemini free tier may use the images (warned once). Standing physique goals: lean bulk plus V-taper (lats, lateral delts, upper chest, lean waist); the plan adds lateral raises on pull day and the coach sees the goal.

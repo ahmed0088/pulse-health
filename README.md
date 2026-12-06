@@ -1,4 +1,4 @@
-# Pulse - Whoop coach (v0.15.0)
+# Pulse - Whoop coach (v0.16.0)
 Phone-first PWA on GitHub Pages. Reads `whoop.json` (synced from Whoop), keeps logs locally, gives advice and warnings, pushes alerts via ntfy.
 Install on iPhone: Safari > Share > Add to Home Screen.
 Roadmap: daily Whoop sync into `whoop.json`, 14-day history, Firebase sync, weekly review, Arabic UI.
@@ -20,3 +20,6 @@ When you are signed in, Pulse reads your Whoop numbers from your private Firebas
 
 ## Train: how-to and gym equipment (v0.15.0)
 Every exercise has a How to panel: muscles worked, three form steps, and an anatomy highlight. When a video exists in `clips/<exercise-name>.mp4` and is listed in `clips/index.json` (`{"bench-press":"clips/bench-press.mp4"}`), the clip plays instead. Gym equipment is set once and the plan only picks exercises that need that equipment.
+
+## Design system (v0.16.0)
+Six themes (Me tab, saved on the device), rounded tabular numerals, glow rings, and light haptic taps on iPhone (Safari 17.4+).

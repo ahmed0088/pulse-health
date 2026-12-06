@@ -64,3 +64,22 @@ nav a.on{background:var(--c3);color:var(--acc)}nav a.on b{transform:translateY(-
 @keyframes sl{from{transform:translateY(100%)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (display-mode:standalone){nav{bottom:calc(12px + env(safe-area-inset-bottom))}#rt{bottom:calc(80px + env(safe-area-inset-bottom))}.wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))}}
+.art{padding:0;position:relative;height:140px;border-color:color-mix(in srgb,var(--acc) 35%,var(--ln))}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+.art .q{position:absolute;left:14px;right:14px;bottom:12px;font-weight:800;font-size:19px;letter-spacing:-.01em;text-shadow:0 2px 12px #000}
+.card{backdrop-filter:blur(8px);box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)}
+button:not(.s){position:relative;overflow:hidden}
+button:not(.s)::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:shine 4s ease-in-out infinite}
+@keyframes shine{0%,60%{left:-60%}100%{left:130%}}
+/* v0.5.0 layout fixes */
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.top>div{min-width:0;flex:1}
+.top h1{overflow-wrap:anywhere}
+.chip{flex-shrink:0;margin-top:6px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
+.chip.up{animation:glowp 1.8s infinite}
+@keyframes glowp{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 0%,transparent),0 0 14px var(--acc)}}
+nav{bottom:calc(14px + env(safe-area-inset-bottom));background:#0d1219;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(110px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 35%,transparent);pointer-events:none;z-index:4}
+#rt{bottom:calc(88px + env(safe-area-inset-bottom))}
+.wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+@media (display-mode:standalone){nav{bottom:calc(14px + env(safe-area-inset-bottom))}.wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}}

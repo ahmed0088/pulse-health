@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.15.0';
+const VERSION='0.16.0';
 const CHANGELOG=[
+ {v:'0.16.0',d:'Dec 7',n:['New look: rounded numerals, softer glow, cleaner cards and buttons','6 themes in Me: Midnight, OLED black, Ocean, Ember, Forest, Light','Light tap feedback (haptics) on buttons and tabs']},
  {v:'0.15.0',d:'Dec 7',n:['Train: tap How to on any exercise for muscles, 3 form steps and an anatomy highlight (video clips appear here when added)','Your gym equipment: set once, Pulse only picks exercises your gym has, change anytime']},
  {v:'0.14.0',d:'Dec 7',n:['Protein reminder: when Pulse is open in the afternoon and your protein is under half of your goal, it nudges you once (phone alert and Today tip)']},
  {v:'0.13.3',d:'Dec 7',n:['Coach: quick questions sit in a tidy 2 by 2 grid, shorter chat box']},
@@ -194,6 +195,7 @@ function vMe(){const p=P(),f=(id,l,v,t='text')=>`<label>${l}</label><input id="$
  <button onclick="saveP()">Save</button><button class="s" onclick="askN()">Enable notifications</button><button class="s" onclick="notify('Pulse','Alerts work.')">Test alert</button></div>
  ${acctCard()}
  ${ahSteps()}
+ ${themeCard()}
  <div><h2>Manual Whoop reading</h2><div class="card"><div class="grid2"><div><label>Recovery %</label><input id="m1" type="number"></div><div><label>Strain</label><input id="m2" type="number" step="0.1"></div></div>
  <div class="grid2"><div><label>Sleep h</label><input id="m3" type="number" step="0.1"></div><div><label>Needed h</label><input id="m4" type="number" step="0.1"></div></div><button class="s" onclick="saveM()">Save reading</button></div></div>
  <div><h2>App</h2><div class="card"><button onclick="hard()">Update and restart</button><button class="s" onclick="openSheet()">What's new</button><div class="mu sm c" style="margin-top:6px">Pulse v${VERSION}${remote&&remote.version!==VERSION?' · v'+remote.version+' available':' · up to date'}</div></div></div>
@@ -334,3 +336,14 @@ const SYNC_UID='jonII668jJYgUKp47E6CwFKXdIO2';
 async function privWhoop(){try{const d=await cl.fs.getDoc(cl.fs.doc(cl.db,'users',cu.uid,'history','whoop_latest'));let dd0=d;if(!d.exists()){dd0=await cl.fs.getDoc(cl.fs.doc(cl.db,'users',SYNC_UID,'history','whoop_latest'))}if(!dd0.exists())return;const p=JSON.parse(dd0.data().data||'{}');if(!p||p.recovery==null&&!(p.history||[]).length)return;
  if(W&&W.updated&&p.updated&&new Date(W.updated)>new Date(p.updated))return;
  const hist=DB.get('hist',{}),dd=(p.updated||'').slice(0,10)||D0();W=p;hist[dd]={...hist[dd],...pick(p)};(p.history||[]).forEach(h=>{hist[h.d]={...hist[h.d],...h}});DB.set('hist',hist);DB.set('lastW',W);render(true)}catch(e){}}
+
+/* v0.16.0 themes + haptics */
+const THEMES=[['midnight','Midnight','linear-gradient(135deg,#0f141b,#06080c)'],['oled','OLED black','#000'],['ocean','Ocean','linear-gradient(135deg,#18304f,#050b14)'],['ember','Ember','linear-gradient(135deg,#2d201a,#0c0706)'],['forest','Forest','linear-gradient(135deg,#1d3025,#060b08)'],['light','Light','linear-gradient(135deg,#fff,#dde3ec)']];
+function curTheme(){try{return localStorage.getItem('pulse_theme')||'midnight'}catch(e){return'midnight'}}
+function applyTheme(t){document.documentElement.dataset.theme=t==='midnight'?'':t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=({midnight:'#06080c',oled:'#000',ocean:'#050b14',ember:'#0c0706',forest:'#060b08',light:'#f2f4f8'})[t]||'#06080c'}
+function setTheme(t){try{localStorage.setItem('pulse_theme',t)}catch(e){}applyTheme(t);hap();render(true)}
+function themeCard(){const c=curTheme();return `<div><h2>Theme</h2><div class="card"><div class="thm">${THEMES.map(x=>`<a class="${x[0]===c?'on':''}" onclick="setTheme('${x[0]}')"><i style="background:${x[2]}"></i>${x[1]}</a>`).join('')}</div></div></div>`}
+let hpEl=null;
+function hap(){try{if(navigator.vibrate){navigator.vibrate(8);return}if(!hpEl){hpEl=document.createElement('label');hpEl.id='hp';hpEl.innerHTML='<input type="checkbox" switch>';document.body.appendChild(hpEl)}hpEl.click()}catch(e){}}
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button,nav a,.sets a,.kg a,.thm a,.chip'))hap()},{passive:true});
+applyTheme(curTheme());

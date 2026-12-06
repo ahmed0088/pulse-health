@@ -124,3 +124,5 @@ input:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px 
 .thm a:active{transform:scale(.94)}
 @media (prefers-reduced-motion:no-preference){.card,.stat,.ex{transition:border-color .3s,transform .2s}.card:active{transform:scale(.995)}}
 #hp{position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none}
+.cbar{display:flex;gap:8px;position:sticky;bottom:calc(104px + env(safe-area-inset-bottom));z-index:6;padding:10px 0;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.cbar input{flex:1;min-width:0;margin:0}.cbar button{width:auto;padding:0 18px;margin:0}

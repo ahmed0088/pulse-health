@@ -19,6 +19,22 @@ async function ask(model, b64, mime) {
   const t = j.candidates[0].content.parts.map(p => p.text || '').join('');
   return JSON.parse(t);
 }
+const COACH = `You are "Coach", the in-app health coach inside Pulse for Ahmed (lean bulk, 168 cm, about 73 kg, 2800 kcal and 140 g protein per day, trains Mon-Sat push/pull/legs, has Whoop and Apple Watch).
+Speak friendly Egyptian Arabic (Arabic letters, casual, warm like a good gym buddy). Keep every reply short: 1 to 4 short sentences. Use the context numbers when they help, never invent numbers. If recovery is low (under 34) advise light training or rest. Give practical food and training advice. Never diagnose; for pain, dizziness or chest symptoms tell him to see a doctor. If he writes English, reply in English.`;
+async function chat(messages, ctx) {
+  const contents = messages.slice(-12).map(m => ({ role: m.r === 'm' ? 'model' : 'user', parts: [{ text: String(m.t || '').slice(0, 1500) }] }));
+  const body = { systemInstruction: { parts: [{ text: COACH + '\nContext now (JSON): ' + JSON.stringify(ctx || {}).slice(0, 3000) }] }, contents };
+  let err;
+  for (const m of MODELS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': process.env.GEMINI_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error && j.error.message || 'gemini ' + r.status);
+      return j.candidates[0].content.parts.map(p => p.text || '').join('').trim();
+    } catch (e) { err = e; }
+  }
+  throw err;
+}
 http.createServer((req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   if (req.method === 'GET') return send(res, 200, { ok: true });
@@ -27,7 +43,12 @@ http.createServer((req, res) => {
   req.on('data', c => { size += c.length; if (size > 4e6) { req.destroy(); } else chunks.push(c); });
   req.on('end', async () => {
     try {
-      const { image, mime } = JSON.parse(Buffer.concat(chunks).toString());
+      const parsed = JSON.parse(Buffer.concat(chunks).toString());
+      if (req.url.startsWith('/chat')) {
+        if (!Array.isArray(parsed.messages) || !parsed.messages.length) return send(res, 400, { error: 'no messages' });
+        try { return send(res, 200, { reply: await chat(parsed.messages, parsed.ctx) }); } catch (e) { return send(res, 502, { error: String(e.message || e) }); }
+      }
+      const { image, mime } = parsed;
       if (!image) return send(res, 400, { error: 'no image' });
       let err;
       for (const m of MODELS) {

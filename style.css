@@ -84,3 +84,43 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(110px 
 .wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 @media (display-mode:standalone){nav{bottom:calc(14px + env(safe-area-inset-bottom))}.wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}}
 .top{margin-bottom:12px}
+/* v0.16.0 design system: themes, type, haptics */
+:root{--rad:22px;--sh:0 8px 30px rgba(0,0,0,.35);--navbg:#0d1219;--ov:#000a;--onacc:#03130c}
+[data-theme=oled]{--bg:#000;--c1:#0a0a0a;--c2:#111;--c3:#1a1a1a;--ln:#1f1f1f;--navbg:#050505;--mu:#8a8a8a}
+[data-theme=ocean]{--bg:#050b14;--c1:#0b1626;--c2:#102038;--c3:#18304f;--ln:#1d3556;--mu:#7f9bbd;--navbg:#0a1424;--b:#4cc9f0}
+[data-theme=ember]{--bg:#0c0706;--c1:#17100d;--c2:#211713;--c3:#2d201a;--ln:#3a2a22;--mu:#a8917f;--navbg:#140d0a;--b:#ff9248}
+[data-theme=forest]{--bg:#060b08;--c1:#0e1711;--c2:#14211a;--c3:#1d3025;--ln:#24382c;--mu:#86a08f;--navbg:#0b130e;--b:#7be0a0}
+[data-theme=light]{--bg:#f2f4f8;--c1:#fff;--c2:#fafbfd;--c3:#eaeef4;--ln:#dde3ec;--tx:#0d1520;--mu:#5d6b7d;--navbg:#fff;--ov:#0006;--sh:0 6px 22px rgba(20,40,70,.10)}
+[data-theme=light] .card,[data-theme=light] .stat,[data-theme=light] .ex{box-shadow:var(--sh),inset 0 1px 0 #fff}
+[data-theme=light] nav{box-shadow:0 8px 26px rgba(20,40,70,.18)}
+[data-theme=light] .art .q{color:#fff}
+[data-theme=light] .glow{opacity:.2}
+#bg{background:radial-gradient(520px 320px at 50% -60px,color-mix(in srgb,var(--acc) 24%,transparent),transparent),radial-gradient(420px 320px at 100% 100%,color-mix(in srgb,var(--b) 12%,transparent),transparent),var(--bg)}
+nav{background:var(--navbg)}
+#sheet{background:var(--ov)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:var(--bg)}
+h1{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-size:32px;letter-spacing:-1px}
+.ringw .v b,.stat b,.do .big,.kg b,.exh .t,.sets a{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ringw .v b,.stat b,.bar+*,b{font-variant-numeric:tabular-nums}
+h2{font-size:11px;letter-spacing:.18em;margin:26px 4px 10px}
+.card{border-radius:24px;padding:18px;margin:12px 0;border-color:color-mix(in srgb,var(--ln) 85%,var(--tx) 6%)}
+.stat{border-radius:20px;padding:16px 6px}
+.stat span{letter-spacing:.04em;text-transform:uppercase;font-size:10px;font-weight:700}
+.ringw .arc{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--acc) 70%,transparent))}
+.ringw .v span{letter-spacing:.2em;font-size:10px}
+button{border-radius:18px;padding:15px 16px;font-weight:800;letter-spacing:.01em;box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 22%,transparent);color:var(--onacc)}
+button.s{box-shadow:none;color:var(--tx)}
+button:active,nav a:active,.sets a:active,.kg a:active,.chip:active{transform:scale(.95)}
+nav a,.sets a,.kg a{transition:transform .15s cubic-bezier(.3,1.6,.5,1),all .25s}
+nav a.on{background:color-mix(in srgb,var(--acc) 14%,var(--c3))}
+nav a.on::after{content:"";display:block;width:4px;height:4px;border-radius:9px;background:var(--acc);margin:3px auto 0;box-shadow:0 0 8px var(--acc)}
+.bar{height:9px}
+.bar i{box-shadow:0 0 10px color-mix(in srgb,var(--acc) 45%,transparent)}
+input:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+.thm{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 6px}
+.thm a{border:1.5px solid var(--ln);border-radius:16px;padding:8px;text-align:center;font-size:12px;font-weight:700;color:var(--mu);background:var(--c1);transition:transform .15s,border-color .2s}
+.thm a i{display:block;height:34px;border-radius:10px;margin-bottom:6px;border:1px solid #ffffff22}
+.thm a.on{border-color:var(--acc);color:var(--tx);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.thm a:active{transform:scale(.94)}
+@media (prefers-reduced-motion:no-preference){.card,.stat,.ex{transition:border-color .3s,transform .2s}.card:active{transform:scale(.995)}}
+#hp{position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none}

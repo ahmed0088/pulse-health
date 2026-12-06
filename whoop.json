@@ -1,1 +1,335 @@
-{"updated":"2026-12-06T21:50:00+04:00","source":"whoop-web-session","recovery":35,"strain":5.7,"sleepHours":6.07,"sleepNeededHours":8.57,"sleepPerformance":81,"hrv":null,"rhr":null,"history":[]}
+{
+ "updated": "2026-12-06T22:30:00+04:00",
+ "source": "whoop-web-session",
+ "recovery": 35,
+ "strain": 6.0,
+ "sleepHours": 6.07,
+ "sleepNeededHours": 8.57,
+ "sleepPerformance": 81,
+ "hrv": 40,
+ "rhr": 65,
+ "history": [
+  {
+   "d": "2026-12-06",
+   "recovery": 35,
+   "strain": 6.0,
+   "sleepHours": 6.07,
+   "sleepNeededHours": 8.57,
+   "sleepPerformance": 81,
+   "hrv": 40,
+   "rhr": 65,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 4.5,
+     "durationMin": 41,
+     "avgHr": 88,
+     "maxHr": 128,
+     "kcal": 59
+    }
+   ]
+  },
+  {
+   "d": "2026-12-05",
+   "recovery": 92,
+   "strain": 15.4,
+   "sleepHours": 7.68,
+   "sleepNeededHours": 8.17,
+   "sleepPerformance": 87,
+   "hrv": 65,
+   "rhr": 60,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 13.8,
+     "durationMin": 99,
+     "avgHr": 108,
+     "maxHr": 155,
+     "kcal": 328
+    }
+   ]
+  },
+  {
+   "d": "2026-12-04",
+   "recovery": 60,
+   "strain": 9.5,
+   "sleepHours": 7.9,
+   "sleepNeededHours": 8.53,
+   "sleepPerformance": 81,
+   "hrv": 51,
+   "rhr": 65,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 9.2,
+     "durationMin": 216,
+     "avgHr": 92,
+     "maxHr": 140,
+     "kcal": 340
+    }
+   ]
+  },
+  {
+   "d": "2026-12-03",
+   "recovery": 69,
+   "strain": 11.4,
+   "sleepHours": 8.78,
+   "sleepNeededHours": 9.83,
+   "sleepPerformance": 79,
+   "hrv": 56,
+   "rhr": 64,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 9.7,
+     "durationMin": 103,
+     "avgHr": 95,
+     "maxHr": 137,
+     "kcal": 184
+    },
+    {
+     "type": "Walking",
+     "strain": 4.8,
+     "durationMin": null,
+     "avgHr": null,
+     "maxHr": null,
+     "kcal": null
+    },
+    {
+     "type": "Walking",
+     "strain": 4.1,
+     "durationMin": null,
+     "avgHr": null,
+     "maxHr": null,
+     "kcal": null
+    }
+   ]
+  },
+  {
+   "d": "2026-12-02",
+   "recovery": 38,
+   "strain": 7.9,
+   "sleepHours": 4.27,
+   "sleepNeededHours": 10.12,
+   "sleepPerformance": 46,
+   "hrv": 59,
+   "rhr": 62,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 6.9,
+     "durationMin": 56,
+     "avgHr": 104,
+     "maxHr": 141,
+     "kcal": 137
+    }
+   ]
+  },
+  {
+   "d": "2026-12-01",
+   "recovery": 68,
+   "strain": 14.7,
+   "sleepHours": 6.23,
+   "sleepNeededHours": 9.28,
+   "sleepPerformance": 83,
+   "hrv": 56,
+   "rhr": 63,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 14.1,
+     "durationMin": null,
+     "avgHr": null,
+     "maxHr": null,
+     "kcal": null
+    },
+    {
+     "type": "Walking",
+     "strain": 4.3,
+     "durationMin": 13,
+     "avgHr": 104,
+     "maxHr": 116,
+     "kcal": 27
+    }
+   ]
+  },
+  {
+   "d": "2026-11-30",
+   "recovery": 35,
+   "strain": 11.4,
+   "sleepHours": 7.33,
+   "sleepNeededHours": 9.52,
+   "sleepPerformance": 87,
+   "hrv": 36,
+   "rhr": 67,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 10.5,
+     "durationMin": 65,
+     "avgHr": 110,
+     "maxHr": 149,
+     "kcal": 236
+    }
+   ]
+  },
+  {
+   "d": "2026-11-29",
+   "recovery": 82,
+   "strain": 11.1,
+   "sleepHours": 6.93,
+   "sleepNeededHours": 9.53,
+   "sleepPerformance": 86,
+   "hrv": 62,
+   "rhr": 58,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 10.7,
+     "durationMin": 100,
+     "avgHr": 102,
+     "maxHr": 152,
+     "kcal": 231
+    }
+   ]
+  },
+  {
+   "d": "2026-11-28",
+   "recovery": 62,
+   "strain": 8.6,
+   "sleepHours": 6.9,
+   "sleepNeededHours": 9.72,
+   "sleepPerformance": 80,
+   "hrv": 51,
+   "rhr": 67,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 7.9,
+     "durationMin": 94,
+     "avgHr": 101,
+     "maxHr": 148,
+     "kcal": 207
+    }
+   ]
+  },
+  {
+   "d": "2026-11-27",
+   "recovery": 70,
+   "strain": 13.2,
+   "sleepHours": 6.75,
+   "sleepNeededHours": 9.4,
+   "sleepPerformance": 78,
+   "hrv": 55,
+   "rhr": 64,
+   "workouts": [
+    {
+     "type": "Walking",
+     "strain": 4.9,
+     "durationMin": null,
+     "avgHr": null,
+     "maxHr": null,
+     "kcal": null
+    },
+    {
+     "type": "Walking",
+     "strain": 7.5,
+     "durationMin": 53,
+     "avgHr": 120,
+     "maxHr": 148,
+     "kcal": 298
+    }
+   ]
+  },
+  {
+   "d": "2026-11-26",
+   "recovery": 95,
+   "strain": 15.4,
+   "sleepHours": 7.03,
+   "sleepNeededHours": 8.85,
+   "sleepPerformance": 76,
+   "hrv": 69,
+   "rhr": 60,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 15.0,
+     "durationMin": 54,
+     "avgHr": 113,
+     "maxHr": 153,
+     "kcal": 241
+    }
+   ]
+  },
+  {
+   "d": "2026-11-25",
+   "recovery": 70,
+   "strain": 9.9,
+   "sleepHours": 7.15,
+   "sleepNeededHours": 8.82,
+   "sleepPerformance": 75,
+   "hrv": 51,
+   "rhr": 64,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 9.6,
+     "durationMin": 96,
+     "avgHr": 98,
+     "maxHr": 148,
+     "kcal": 184
+    }
+   ]
+  },
+  {
+   "d": "2026-11-24",
+   "recovery": 39,
+   "strain": 12.3,
+   "sleepHours": 8.02,
+   "sleepNeededHours": 9.4,
+   "sleepPerformance": 81,
+   "hrv": 38,
+   "rhr": 68,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 10.1,
+     "durationMin": 59,
+     "avgHr": 106,
+     "maxHr": 146,
+     "kcal": 170
+    }
+   ]
+  },
+  {
+   "d": "2026-11-23",
+   "recovery": 16,
+   "strain": 5.4,
+   "sleepHours": 4.78,
+   "sleepNeededHours": 8.3,
+   "sleepPerformance": 57,
+   "hrv": null,
+   "rhr": null,
+   "workouts": [
+    {
+     "type": "Strength Trainer",
+     "strain": 4.9,
+     "durationMin": 128,
+     "avgHr": 93,
+     "maxHr": 140,
+     "kcal": 191
+    }
+   ]
+  }
+ ],
+ "workouts": [
+  {
+   "type": "Strength Trainer",
+   "strain": 4.5,
+   "durationMin": 41,
+   "avgHr": 88,
+   "maxHr": 128,
+   "kcal": 59
+  }
+ ]
+}

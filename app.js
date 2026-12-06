@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.4.0';
+const VERSION='0.4.1';
 const CHANGELOG=[
+ {v:'0.4.1',d:'Dec 6',n:['Updates now arrive right away: no more old version stuck on the phone']},
  {v:'0.4.0',d:'Dec 6',n:['Morning check-in (soreness and energy) changes your workout, which Whoop does not do','Meal log with calories and protein for your lean bulk','Body weight trend with a gain-speed check','Weekly report card with a grade','Tomorrow preview and bedtime','Creatude and heat tips for Dubai'.replace('Creatude','Creatine')]},
  {v:'0.3.0',d:'Dec 6',n:['Fixed layout: nothing clipped or overflowing on iPhone','New animated recovery ring, smooth transitions','Workout mode: tap sets, weight steppers, rest timer, overload tips, finish summary','Version check with Update now button and update notes (like HotelOps)','HRV and resting heart rate shown when synced']},
  {v:'0.2.0',d:'Dec 6',n:['Today, Train, Insights, Me screens','Training adjusted to Whoop recovery','History saved in the app']}];
@@ -161,6 +162,6 @@ function openSheetHtml(h){$('#sheetc').innerHTML=h;$('#sheet').classList.add('on
 function closeSheet(){$('#sheet').classList.remove('on');DB.set('seen',VERSION)}
 function openSheet(){const upd=remote&&remote.version!==VERSION;openSheetHtml(`<h1>${upd?'Update '+remote.version+' ready':'What\'s new'}</h1><div class="mu sm">You are on v${VERSION}</div>${upd?'<button onclick="hard()" style="margin-top:12px">Update now</button>':''}${CHANGELOG.map(c=>`<div class="ver"><b>v${c.v}</b> <span class="mu sm">${c.d}</span><ul>${c.n.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}<button class="s" onclick="closeSheet()">Close</button>`)}
 document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>go(a.dataset.t));
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload();had=true})}
 setInterval(load,10*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 load().then(()=>{if(DB.get('seen')!==VERSION&&DB.get('seen')){openSheet()}else if(!DB.get('seen'))DB.set('seen',VERSION)});

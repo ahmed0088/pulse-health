@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.16.0';
+const VERSION='0.16.1';
 const CHANGELOG=[
+ {v:'0.16.1',d:'Dec 7',n:['Fix: Today page was blank on some phones (a helper was lost in 0.15.0), restored','Coach: message box now stays above the tab bar, nothing hides behind it']},
  {v:'0.16.0',d:'Dec 7',n:['New look: rounded numerals, softer glow, cleaner cards and buttons','6 themes in Me: Midnight, OLED black, Ocean, Ember, Forest, Light','Light tap feedback (haptics) on buttons and tabs']},
  {v:'0.15.0',d:'Dec 7',n:['Train: tap How to on any exercise for muscles, 3 form steps and an anatomy highlight (video clips appear here when added)','Your gym equipment: set once, Pulse only picks exercises your gym has, change anytime']},
  {v:'0.14.0',d:'Dec 7',n:['Protein reminder: when Pulse is open in the afternoon and your protein is under half of your goal, it nudges you once (phone alert and Today tip)']},
@@ -110,6 +111,39 @@ function equipCard(){const have=eqSet(),set=!!P().equipSet;return `<div class="c
 function togEq(k){const have=eqSet();have.has(k)?have.delete(k):have.add(k);const p=DB.get('profile',{});p.equip=[...have];DB.set('profile',p);render(true)}
 function eqDone(){const p=DB.get('profile',{});p.equip=[...eqSet()];p.equipSet=true;DB.set('profile',p);render(true)}
 function eqEdit(){const p=DB.get('profile',{});p.equipSet=false;DB.set('profile',p);render(true)}
+const QD=new URLSearchParams(location.search).get('day');
+
+// ---------- auto coach (no input needed) ----------
+function recentDays(n){const h=DB.get('hist',{});return Object.keys(h).filter(k=>k<=D0()).sort().slice(-n).map(k=>h[k])}
+function deload(){const r=recentDays(3).filter(x=>x.recovery!=null);let why='';
+ if(r.length>=3&&r.every(x=>x.recovery<50))why='3 days of low recovery in a row';
+ const all=recentDays(10).filter(x=>x.hrv!=null);if(!why&&all.length>=6){const rec=all.slice(-3),old=all.slice(0,-3),a=v=>v.reduce((t,x)=>t+x.hrv,0)/v.length;if(a(rec)<a(old)*0.8)why='HRV is down '+Math.round((1-a(rec)/a(old))*100)+'% vs your usual'}
+ return why}
+function autoCal(){const p=P(),w=DB.get('wt',{}),ks=Object.keys(w).sort();let cal=+p.cal||2800,why='your goal';
+ if(ks.length>=2){const last=ks[ks.length-1],first=ks.find(k=>(new Date(last)-new Date(k))/864e5<=14)||ks[0],days=(new Date(last)-new Date(first))/864e5;if(days>=7){const rate=(w[last]-w[first])/days*7;if(rate<0.1){cal+=150;why='gaining only '+rate.toFixed(2)+' kg/week'}else if(rate>0.4){cal-=150;why='gaining fast ('+rate.toFixed(2)+' kg/week)'}else why='on track ('+rate.toFixed(2)+' kg/week)'}}
+ return{cal,why}}
+function bedtime(){const p=P(),hs=recentDays(7).filter(x=>x.sleepHours!=null&&x.sleepNeededHours!=null);if(!hs.length)return null;
+ const debt=hs.reduce((t,x)=>t+Math.max(0,x.sleepNeededHours-x.sleepHours),0),need=hs[hs.length-1].sleepNeededHours,[wh,wm]=(p.wake||'06:30').split(':').map(Number);
+ let m=wh*60+wm-Math.round((need+0.4)*60);m=((m%1440)+1440)%1440;return{debt,bed:String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),n:hs.length}}
+function autoCoach(){const d=deload(),a=autoCal(),b=bedtime(),L=[];
+ if(d)L.push(['🛑','Auto deload: '+d+'. Training is lowered today.']);
+ if(b)L.push(['🌙','Sleep debt '+b.debt.toFixed(1)+' h over '+b.n+' days. Be in bed by '+b.bed+' tonight.']);
+ L.push(['🍽️','Calorie target '+a.cal+' kcal ('+a.why+').']);
+ return `<div><h2>Auto coach</h2><div class="card">${L.map(x=>`<div class="tip"><i style="flex:none;width:28px;text-align:center">${x[0]}</i><div>${x[1]}</div></div>`).join('')}</div></div>`}
+
+// ---------- v0.8 auto insights ----------
+function autoFin(){const h=DB.get('hist',{}),f=DB.get('fin',{});let ch=false;for(const d in h){const ws=h[d].workouts||[];if(ws.some(x=>/strength|weight|lift/i.test(x.type||'')&&(x.durationMin||0)>=20)&&!f[d]){f[d]={sets:0,vol:0,day:'Whoop',auto:true};ch=true}}if(ch)DB.set('fin',f)}
+function slope(p){const n=p.length;if(n<6)return null;const mx=p.reduce((t,a)=>t+a[0],0)/n,my=p.reduce((t,a)=>t+a[1],0)/n;let sxx=0,sxy=0,syy=0;p.forEach(a=>{sxx+=(a[0]-mx)**2;sxy+=(a[0]-mx)*(a[1]-my);syy+=(a[1]-my)**2});if(!sxx||!syy)return null;return{m:sxy/sxx,r:sxy/Math.sqrt(sxx*syy)}}
+function drivers(){const h=DB.get('hist',{}),ks=Object.keys(h).sort(),o=[];
+ const sp=ks.filter(k=>h[k].sleepHours!=null&&h[k].recovery!=null).map(k=>[h[k].sleepHours,h[k].recovery]),a=slope(sp);
+ if(a&&a.r>0.3)o.push('Every extra hour of sleep adds about '+Math.round(a.m)+' recovery points for you ('+sp.length+' days of data).');
+ const sp2=[];ks.forEach((k,i)=>{if(i&&h[ks[i-1]].strain!=null&&h[k].recovery!=null&&(new Date(k)-new Date(ks[i-1]))/864e5===1)sp2.push([h[ks[i-1]].strain,h[k].recovery])});const b=slope(sp2);
+ if(b&&b.r<-0.25)o.push('After a day with strain 14+, your recovery next day is about '+Math.round(Math.abs(b.m)*5)+' points lower than after a light day.');
+ const bad=ks.slice(-14).filter(k=>h[k].recovery!=null&&h[k].recovery<45&&(h[k].workouts||[]).some(x=>(x.strain||0)>=8));
+ if(bad.length>=2)o.push('You trained hard on '+bad.length+' low-recovery days in the last 2 weeks. Those are the days to go lighter.');
+ const f=DB.get('fin',{});let st=0;const d=new Date();for(let i=0;i<60;i++){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(f[k])st++;else if(i>0||false)break;d.setDate(d.getDate()-1)}
+ if(st>=3)o.push('Workout streak: '+st+' days in a row. Remember a rest day is part of the plan.');
+ return o.length?o:['I need about a week of Whoop data to find what drives your recovery.']}
 function plan(w,date=new Date()){if(QD!==null)date={getDay:()=>+QD};
   let z=zone(w?.recovery);const ci=DB.get('ci',{})[D0()],day=SPLIT[date.getDay()];let adj='';
   if(ci&&(ci.sore>=4||ci.energy<=2)){if(z==='g'){z='y';adj=' Your check-in says sore or tired, so I lowered it one level.'}else if(z==='y'&&ci.sore>=5){z='r';adj=' Very sore, so today is easy.'}}
@@ -323,8 +357,8 @@ function vCoach(){const ms=coachMsgs(),q=['أتمرن النهاردة؟','آك�
  <div class="card" style="min-height:26vh">${ms.length?ms.map(m=>`<div style="display:flex;justify-content:${m.r==='u'?'flex-end':'flex-start'};margin:6px 0"><div class="sm" dir="auto" style="max-width:86%;padding:9px 12px;border-radius:14px;background:${m.r==='u'?'var(--c3)':'#0f1620'};border:1px solid var(--ln);line-height:1.5;white-space:pre-wrap">${String(m.t).replace(/</g,'&lt;')}</div></div>`).join(''):'<div class="mu sm" dir="auto">أهلاً يا أحمد. أنا الكوتش. بشوف الريكفري والنوم والأكل والتمرين بتوعك، اسألني أي حاجة.</div>'}
  ${coach.busy?'<div class="mu sm" style="margin:6px 0">Coach is typing... the first reply can take up to a minute.</div>':''}</div>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${q.map(t=>`<button class="s" style="padding:10px 8px;margin:0" dir="auto" onclick="coachSend('${t}')">${t}</button>`).join('')}</div>
- <div style="display:flex;gap:8px"><input id="cin" dir="auto" placeholder="اكتب رسالتك" style="flex:1;min-width:0;margin:0" onkeydown="if(event.key==='Enter')coachSend()"><button style="width:auto;padding:0 18px" onclick="coachSend()">Send</button></div>
- ${ms.length?'<button class="s" onclick="DB.set(\'coach\',[]);render(true)">Clear chat</button>':''}</div>`}
+ <div class="cbar"><input id="cin" dir="auto" placeholder="اكتب رسالتك" style="flex:1;min-width:0;margin:0" onkeydown="if(event.key==='Enter')coachSend()"><button style="width:auto;padding:0 18px" onclick="coachSend()">Send</button></div>
+ ${ms.length?'<button class="s" style="margin-bottom:8px" onclick="DB.set(\'coach\',[]);render(true)">Clear chat</button>':''}</div>`}
 async function coachSend(t){const el=document.getElementById('cin');t=(t||(el&&el.value)||'').trim();if(!t||coach.busy)return;const ms=coachMsgs();ms.push({r:'u',t});DB.set('coach',ms.slice(-40));coach.busy=1;render(true);scrollTo(0,document.body.scrollHeight);
  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),100000),r=await fetch(SNAP_URL+'/chat',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({messages:coachMsgs().slice(-12),ctx:coachCtx()}),signal:ctl.signal});clearTimeout(to);const j=await r.json();if(!r.ok||!j.reply)throw 0;const m=coachMsgs();m.push({r:'m',t:j.reply});DB.set('coach',m.slice(-40))}
  catch(e){const m=coachMsgs();m.push({r:'m',t:'مش قادر أرد دلوقتي. جرب كمان دقيقة.'});DB.set('coach',m.slice(-40))}
@@ -347,3 +381,5 @@ let hpEl=null;
 function hap(){try{if(navigator.vibrate){navigator.vibrate(8);return}if(!hpEl){hpEl=document.createElement('label');hpEl.id='hp';hpEl.innerHTML='<input type="checkbox" switch>';document.body.appendChild(hpEl)}hpEl.click()}catch(e){}}
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button,nav a,.sets a,.kg a,.thm a,.chip'))hap()},{passive:true});
 applyTheme(curTheme());
+
+const _r0=render;render=function(k){_r0(k);if(tab==='coach'&&!k)setTimeout(()=>scrollTo(0,document.body.scrollHeight),60)};

@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.9.0';
+const VERSION='0.9.1';
 const CHANGELOG=[
+ {v:'0.9.1',d:'Dec 7',n:['Snap meal: fixed the stray file chooser and kept the result inside the Food card']},
  {v:'0.9.0',d:'Dec 7',n:['Snap meal: take a photo of your food and Pulse estimates calories, protein, carbs and fat, then tells you keep, adjust or cut for your lean bulk','One tap adds it to your food log']},
  {v:'0.8.0',d:'Dec 7',n:['Workouts now count by themselves from Whoop, nothing to tick','New: what drives YOUR recovery (sleep, hard days) learned from your own data','Smart flags: hard training on low recovery days, workout streak']},
  {v:'0.7.0',d:'Dec 6',n:['Auto deload: after 3 low-recovery days or a falling HRV, Pulse lowers your training by itself','Auto calorie target that follows your weight gain speed','Bedtime coach: sleep debt this week and tonight bedtime','Nothing to type: it all comes from Whoop and your weight log']},
@@ -136,7 +137,7 @@ function vToday(){const w=W||{},p=P(),z=zone(w.recovery),pl=plan(w),lg=DB.get('l
  ${checkinCard()}
  <div><h2>Coach</h2><div class="card">${tips(W).map(t=>`<div class="tip"><i>${t[0]}</i><div>${t[1]}</div></div>`).join('')}</div></div>
  <div><h2>Food</h2><div class="card"><div class="sm mu">Calories ${lg.cal||0} / ${autoCal().cal} kcal · Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.cal||0)/p.cal*100)}%"></i></div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
- <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div></div>${snapCard()}</div></div>
+ <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div>${snapCard()}</div></div>
  <div><h2>Habits</h2><div class="card"><div class="sm mu">Water ${lg.water||0} / ${p.water} ml</div><div class="bar"><i style="width:${Math.min(100,(lg.water||0)/p.water*100)}%"></i></div>
  <div class="btns"><button class="s" onclick="add('water',250)">+250 ml</button><button class="s" onclick="add('water',500)">+500 ml</button></div>
  <button class="s" onclick="toggle('creatine')" style="margin-top:10px">${lg.creatine?'Creatine taken ✓':'Creatine 5 g (daily)'}</button>
@@ -236,7 +237,7 @@ load().then(()=>{if(DB.get('seen')!==VERSION&&DB.get('seen')){openSheet()}else i
 // ---------- Snap meal (photo -> macros via free Gemini proxy) ----------
 const SNAP_URL='https://pulse-meal.onrender.com';
 let snapSt=null;
-function snapCard(){const b=`<input id="snapIn" type="file" accept="image/*" capture="environment" hidden onchange="snapGo(this)"><button class="s" style="width:100%;margin-top:10px" onclick="document.getElementById('snapIn').click()">📸 Snap meal</button>`;
+function snapCard(){const b=`<input id="snapIn" type="file" accept="image/*" capture="environment" style="display:none" onchange="snapGo(this)"><button class="s" style="width:100%;margin-top:10px" onclick="document.getElementById('snapIn').click()">📸 Snap meal</button>`;
  if(!snapSt)return b;
  if(snapSt.busy)return b+`<div class="sm mu" style="margin-top:8px">Reading your meal... the first photo can take up to a minute.</div>`;
  if(snapSt.err)return b+`<div class="sm" style="margin-top:8px;color:#ff5a6a">${snapSt.err}</div>`;

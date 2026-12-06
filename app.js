@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.17.0';
+const VERSION='0.17.1';
 const CHANGELOG=[
+ {v:'0.17.1',d:'Dec 7',n:['Snap your gym: cleaner confirm screen']},
  {v:'0.17.0',d:'Dec 7',n:['Snap your gym: photograph your gym, Pulse finds the equipment, you confirm, and the plan uses it right away','V-taper focus: extra lateral delt work on pull day, and the coach knows your V-taper goal']},
  {v:'0.16.2',d:'Dec 7',n:['Light theme: ring track and anatomy figures now match the theme']},
  {v:'0.16.1',d:'Dec 7',n:['Fix: Today page was blank on some phones (a helper was lost in 0.15.0), restored','Coach: message box now stays above the tab bar, nothing hides behind it']},
@@ -110,7 +111,7 @@ function toggleEx(ix){exOpen[ix]=!exOpen[ix];render(true)}
 function exDetail(e,acc){const k=clipKey(e.id),clip=CLIPS[k],o=e.o;return `<div style="margin-top:10px">${clip?`<video src="${clip}" muted loop playsinline autoplay preload="metadata" style="width:100%;border-radius:14px;background:#000"></video>`:anatomy(o.mu,acc)}
  <div class="sm mu" style="margin:8px 0 4px">Muscles: ${o.mu.map(m=>MUS[m]).join(', ')}${clip?'':' · video coming'}</div>
  <ol class="sm" style="padding-left:18px;margin:6px 0 0;line-height:1.55">${o.steps.map(s=>`<li>${s}</li>`).join('')}</ol></div>`}
-function equipCard(){const have=eqSet(),set=!!P().equipSet;return `<div class="card"><b>Your gym equipment</b><div class="mu sm" style="margin:4px 0 10px">${set?'Pulse only picks exercises you can do. Tap to change anytime.':'Set this once. Pulse will only pick exercises your gym has.'}</div>${gymSnapUi()}<div style="display:flex;flex-wrap:wrap;gap:8px">${EQUIP.map(([k,l])=>`<a class="chip" style="${have.has(k)?'color:#04130c;background:var(--acc);border-color:var(--acc)':''}" onclick="togEq('${k}')">${l}</a>`).join('')}</div>${set?'':'<button style="margin-top:12px" onclick="eqDone()">Save my gym</button>'}</div>`}
+function equipCard(){const have=eqSet(),set=!!P().equipSet;return `<div class="card"><b>Your gym equipment</b><div class="mu sm" style="margin:4px 0 10px">${set?'Pulse only picks exercises you can do. Tap to change anytime.':'Set this once. Pulse will only pick exercises your gym has.'}</div>${gymSnapUi()}${gymSt&&(gymSt.sel||gymSt.busy)?'':`<div style="display:flex;flex-wrap:wrap;gap:8px">${EQUIP.map(([k,l])=>`<a class="chip" style="${have.has(k)?'color:#04130c;background:var(--acc);border-color:var(--acc)':''}" onclick="togEq('${k}')">${l}</a>`).join('')}</div>`}${gymSt&&(gymSt.sel||gymSt.busy)?'':set?'':'<button style="margin-top:12px" onclick="eqDone()">Save my gym</button>'}</div>`}
 function togEq(k){const have=eqSet();have.has(k)?have.delete(k):have.add(k);const p=DB.get('profile',{});p.equip=[...have];DB.set('profile',p);render(true)}
 function eqDone(){const p=DB.get('profile',{});p.equip=[...eqSet()];p.equipSet=true;DB.set('profile',p);render(true)}
 function eqEdit(){const p=DB.get('profile',{});p.equipSet=false;DB.set('profile',p);render(true)}

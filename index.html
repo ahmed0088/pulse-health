@@ -1,6 +1,8 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pulse</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#07090d"><link rel="stylesheet" href="style.css"></head>
-<body><div id="app"></div>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Pulse"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#06080c"><link rel="stylesheet" href="style.css"></head>
+<body><div id="bg"></div><div class="wrap"><div id="app"></div></div>
+<div id="rt" onclick="stopRest()"></div>
 <nav id="nav"><a data-t="today"><b>◉</b>Today</a><a data-t="train"><b>⚡</b>Train</a><a data-t="learn"><b>✦</b>Insights</a><a data-t="me"><b>●</b>Me</a></nav>
+<div id="sheet" onclick="if(event.target===this)closeSheet()"><div class="in" id="sheetc"></div></div>
 <script src="app.js"></script></body></html>

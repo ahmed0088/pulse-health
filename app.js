@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.17.1';
+const VERSION='0.17.2';
 const CHANGELOG=[
+ {v:'0.17.2',d:'Dec 7',n:['Privacy: notifications are now generic (no health numbers) and no outside notification service is used']},
  {v:'0.17.1',d:'Dec 7',n:['Snap your gym: cleaner confirm screen']},
  {v:'0.17.0',d:'Dec 7',n:['Snap your gym: photograph your gym, Pulse finds the equipment, you confirm, and the plan uses it right away','V-taper focus: extra lateral delt work on pull day, and the coach knows your V-taper goal']},
  {v:'0.16.2',d:'Dec 7',n:['Light theme: ring track and anatomy figures now match the theme']},
@@ -28,7 +29,7 @@ const CHANGELOG=[
 const $=s=>document.querySelector(s),app=$('#app');
 const DB={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('pulse.'+k))??d}catch{return d}},set:(k,v)=>localStorage.setItem('pulse.'+k,JSON.stringify(v))};
 const D0=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const DEF={name:'Ahmed',wake:'06:30',water:3000,protein:140,cal:2800,ntfy:'pulse-ahmed-x7q2',goal:'Lean bulk'};
+const DEF={name:'Ahmed',wake:'06:30',water:3000,protein:140,cal:2800,goal:'Lean bulk'};
 const P=()=>({...DEF,...DB.get('profile',{})});
 let W=null,tab='today',remote=null;
 const zone=r=>r==null?'y':r>=67?'g':r>=34?'y':'r',zname={g:'Green',y:'Yellow',r:'Red'};
@@ -174,10 +175,9 @@ function learned(){const hs=Object.values(DB.get('hist',{})).sort((a,b)=>a.d<b.d
   if(hi.length&&lo.length)o.push(`After 7.5h+ sleep your recovery averages ${a(hi)}%. Under 7h it is ${a(lo)}%.`);
   const b=baseline();o.push(`Your normal recovery is ${Math.round(b.rec)}%, average sleep ${b.sleep?.toFixed(1)}h.`);return{n:hs.length,items:o}}
 // ---------- alerts ----------
-function proteinNudge(){const h=new Date().getHours(),p=P(),lg=DB.get('log',{})[D0()]||{};if(h<16||h>=22||(lg.protein||0)>=p.protein*.5)return;const k=D0()+'p';if(DB.get('palerted')===k)return;DB.set('palerted',k);notify('Pulse: protein','Protein '+(lg.protein||0)+' of '+p.protein+' g. Add a chicken or shake meal.')}
-function alerts(){proteinNudge();const w=W;if(!w||w.recovery==null||w.recovery>=34)return;const k=D0()+'r';if(DB.get('alerted')===k)return;DB.set('alerted',k);notify('Pulse: low recovery',`Recovery ${w.recovery}%. Easy day: walk, mobility, early night.`)}
-function notify(t,b){const p=P();if('Notification' in window&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification(t,{body:b,icon:'icon.svg'}));
-  if(p.ntfy)fetch('https://ntfy.sh/'+encodeURIComponent(p.ntfy),{method:'POST',body:b,headers:{Title:t,Priority:'high'}}).catch(()=>{})}
+function proteinNudge(){const h=new Date().getHours(),p=P(),lg=DB.get('log',{})[D0()]||{};if(h<16||h>=22||(lg.protein||0)>=p.protein*.5)return;const k=D0()+'p';if(DB.get('palerted')===k)return;DB.set('palerted',k);notify('Pulse','Open Pulse for a quick check-in.')}
+function alerts(){proteinNudge();const w=W;if(!w||w.recovery==null||w.recovery>=34)return;const k=D0()+'r';if(DB.get('alerted')===k)return;DB.set('alerted',k);notify('Pulse','Open Pulse for a quick check-in.')}
+function notify(t,b){if('Notification' in window&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification(t,{body:b,icon:'icon.svg'}));}
 // ---------- views ----------
 function ring(v,z,label){const r=84,c=2*Math.PI*r;return `<div class="ringw" style="--acc:${col(z)}"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="${r}" fill="none" style="stroke:var(--c3)" stroke-width="14"/><circle class="arc" data-c="${c}" data-t="${v==null?0:v/100}" cx="100" cy="100" r="${r}" fill="none" stroke="${col(z)}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}"/></svg><div class="v"><b style="color:${col(z)}" data-n="${v??''}" data-s="%">--</b><span>${label}</span></div></div>`}
 const head=(t,s)=>`<div class="top"><div><h1>${t}</h1><div class="mu sm">${s}</div></div><span class="chip" id="vchip" onclick="openSheet()">v${VERSION}</span></div>`;
@@ -229,7 +229,7 @@ function vLearn(){const L=learned(),h=Object.values(DB.get('hist',{})).sort((a,b
  <div class="card sm mu">Your history is saved inside this app, so it stays yours even if your Whoop membership ends.</div></div>`}
 function vMe(){const p=P(),f=(id,l,v,t='text')=>`<label>${l}</label><input id="${id}" type="${t}" value="${v}">`;
  return `<div class="view">${head('Me','Profile and settings')}
- <div class="card">${f('p1','Name',p.name)}${f('p2','Goal',p.goal)}${f('p3','Wake time',p.wake,'time')}${f('p4','Water goal (ml)',p.water,'number')}${f('p5','Protein goal (g)',p.protein,'number')}${f('p7','Calorie goal (kcal)',p.cal,'number')}${f('p6','Phone alerts topic (ntfy app, free)',p.ntfy)}
+ <div class="card">${f('p1','Name',p.name)}${f('p2','Goal',p.goal)}${f('p3','Wake time',p.wake,'time')}${f('p4','Water goal (ml)',p.water,'number')}${f('p5','Protein goal (g)',p.protein,'number')}${f('p7','Calorie goal (kcal)',p.cal,'number')}
  <button onclick="saveP()">Save</button><button class="s" onclick="askN()">Enable notifications</button><button class="s" onclick="notify('Pulse','Alerts work.')">Test alert</button></div>
  ${acctCard()}
  ${ahSteps()}
@@ -278,7 +278,7 @@ function restDone(){const f=DB.get('fin',{});f[D0()]=f[D0()]?undefined:{sets:0,v
 let rt=null,rEnd=0;
 function startRest(s){rEnd=Date.now()+s*1000;clearInterval(rt);const el=$('#rt');el.classList.add('on');const tick=()=>{const l=Math.ceil((rEnd-Date.now())/1000);if(l<=0){el.textContent='Rest over. Next set 💥';navigator.vibrate?.(200);clearInterval(rt);setTimeout(()=>el.classList.remove('on'),2500);return}el.textContent='Rest '+Math.floor(l/60)+':'+String(l%60).padStart(2,'0')+'  ·  tap to skip'};tick();rt=setInterval(tick,250)}
 function stopRest(){clearInterval(rt);$('#rt').classList.remove('on')}
-function saveP(){const g=i=>document.getElementById(i).value;DB.set('profile',{name:g('p1'),goal:g('p2'),wake:g('p3'),water:+g('p4'),protein:+g('p5'),cal:+g('p7'),ntfy:g('p6').trim()});go('today')}
+function saveP(){const g=i=>document.getElementById(i).value;DB.set('profile',{name:g('p1'),goal:g('p2'),wake:g('p3'),water:+g('p4'),protein:+g('p5'),cal:+g('p7')});go('today')}
 function saveM(){const g=i=>{const v=parseFloat(document.getElementById(i).value);return isNaN(v)?undefined:v};const d={recovery:g('m1'),strain:g('m2'),sleepHours:g('m3'),sleepNeededHours:g('m4'),updated:new Date().toISOString()};Object.keys(d).forEach(k=>d[k]===undefined&&delete d[k]);DB.set('manual',{data:d});load().then(()=>go('today'))}
 function askN(){Notification.requestPermission().then(r=>alert(r==='granted'?'Notifications on.':'On iPhone: add Pulse to the Home Screen first, then try again.'))}
 function exp(){const o={};for(const k in localStorage)if(k.startsWith('pulse.'))o[k]=localStorage[k];const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='pulse-backup-'+D0()+'.json';a.click()}

@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.11.0';
+const VERSION='0.12.0';
 const CHANGELOG=[
+ {v:'0.12.0',d:'Dec 7',n:['Coach tab: chat with an AI coach in Egyptian Arabic that sees your recovery, sleep, food and training','Quick questions: train today, what to eat, when to sleep']},
  {v:'0.11.0',d:'Dec 7',n:['Progress photos: add body photos to a private timeline, saved only in your own login (never public, never edited, only resized)','Body check-in: weight, protein, training and recovery between your photos','Portion buttons now fit in one row']},
  {v:'0.10.0',d:'Dec 7',n:['Food system: every meal photo is saved with a thumbnail, verdict and coach comment','Daily food score, protein streak, meal gallery','Portion buttons (half, normal, one and a half) before you add a meal','New insight: how your protein affects tomorrow\'s recovery','Delete a meal with one tap']},
  {v:'0.9.1',d:'Dec 7',n:['Snap meal: fixed the stray file chooser and kept the result inside the Food card']},
@@ -186,7 +187,7 @@ function vMe(){const p=P(),f=(id,l,v,t='text')=>`<label>${l}</label><input id="$
  <div><h2>Your data</h2><div class="card"><button class="s" onclick="exp()">Export backup</button><button class="s" onclick="document.getElementById('imp').click()">Import backup</button><input id="imp" type="file" accept=".json" style="display:none" onchange="imp(this)"></div></div></div>`}
 function render(keep){document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
  document.documentElement.style.setProperty('--acc',col(zone(W?.recovery)));const y=scrollY;app.className=keep?'na':'';
- app.innerHTML=({today:vToday,train:vTrain,learn:vLearn,me:vMe})[tab]();keep?scrollTo(0,y):scrollTo(0,0);animate();checkVersionChip()}
+ app.innerHTML=({today:vToday,train:vTrain,learn:vLearn,coach:vCoach,me:vMe})[tab]();keep?scrollTo(0,y):scrollTo(0,0);animate();checkVersionChip()}
 function checkVersionChip(){const el=document.getElementById('vchip');if(el&&remote&&remote.version!==VERSION){el.className='chip up';el.textContent='Update '+remote.version}}
 function animate(){requestAnimationFrame(()=>requestAnimationFrame(()=>{document.querySelectorAll('.arc').forEach(a=>{a.style.strokeDashoffset=(+a.dataset.c)*(1-(+a.dataset.t))});
  document.querySelectorAll('[data-n]').forEach(el=>{const n=parseFloat(el.dataset.n);if(isNaN(n))return;const dec=el.dataset.d?1:0,s=el.dataset.s||'',t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);el.textContent=(n*e).toFixed(dec)+s;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}))}
@@ -296,3 +297,21 @@ function progCard(){if(!cu)return `<div class="card sm mu">Progress photos are p
  <div class="mu sm" style="margin:8px 0">${prog.msg||'Private. Only resized, never edited or shared.'}</div>
  ${L&&L.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${L.slice(0,30).map(x=>`<div onclick="progOpen('${x.id}')"><img src="${x.th}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px"><div class="sm mu" style="text-align:center">${x.date.slice(5)}${x.ctx&&x.ctx.kg?' · '+x.ctx.kg+'kg':''}</div></div>`).join('')}</div>`:(L?'':'<div class="mu sm">Loading...</div>')}
  <div class="tip" style="margin-top:10px"><i>🧭</i><div>${progCheck(L)}</div></div></div>`}
+
+// ---------- Coach chat (Gemini via the Render proxy, key stays server-side) ----------
+let coach={busy:0};
+function coachCtx(){const w=W||{},p=P(),lg=DB.get('log',{})[D0()]||{},pl=plan(w),fin=DB.get('fin',{}),wk=weekDates().filter(d=>fin[d]).length,wt=DB.get('wt',{}),ks=Object.keys(wt).sort(),a=autoCal();
+ return{time:new Date().toTimeString().slice(0,5),recovery:w.recovery??null,hrv:w.hrv??null,rhr:w.rhr??null,sleepHours:w.sleepHours??null,sleepNeeded:w.sleepNeededHours??null,strain:w.strain??null,todayPlan:pl.title,caloriesToday:lg.cal||0,calorieTarget:a.cal,proteinToday:lg.protein||0,proteinGoal:p.protein,waterMl:lg.water||0,mealsToday:(lg.meals||[]).map(m=>m.name+' '+m.cal+'kcal').slice(-6),workoutsThisWeek:wk,weightKg:ks.length?wt[ks[ks.length-1]]:null,goal:p.goal}}
+function coachMsgs(){return DB.get('coach',[])}
+function vCoach(){const ms=coachMsgs(),q=['أتمرن النهاردة؟','آكل إيه دلوقتي؟','أنام امتى؟','قيّم يومي'];
+ return `<div class="view">${head('Coach','Ask anything. Short and honest.')}
+ <div class="card" style="min-height:40vh">${ms.length?ms.map(m=>`<div style="display:flex;justify-content:${m.r==='u'?'flex-end':'flex-start'};margin:6px 0"><div class="sm" dir="auto" style="max-width:86%;padding:9px 12px;border-radius:14px;background:${m.r==='u'?'var(--c3)':'#0f1620'};border:1px solid var(--ln);line-height:1.5;white-space:pre-wrap">${String(m.t).replace(/</g,'&lt;')}</div></div>`).join(''):'<div class="mu sm" dir="auto">أهلاً يا أحمد. أنا الكوتش. بشوف الريكفري والنوم والأكل والتمرين بتوعك، اسألني أي حاجة.</div>'}
+ ${coach.busy?'<div class="mu sm" style="margin:6px 0">Coach is typing... the first reply can take up to a minute.</div>':''}</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">${q.map(t=>`<button class="s" style="flex:1 1 auto;padding:8px 10px" dir="auto" onclick="coachSend('${t}')">${t}</button>`).join('')}</div>
+ <div style="display:flex;gap:8px"><input id="cin" dir="auto" placeholder="اكتب رسالتك" style="flex:1;min-width:0;margin:0" onkeydown="if(event.key==='Enter')coachSend()"><button style="width:auto;padding:0 18px" onclick="coachSend()">Send</button></div>
+ ${ms.length?'<button class="s" onclick="DB.set(\'coach\',[]);render(true)">Clear chat</button>':''}</div>`}
+async function coachSend(t){const el=document.getElementById('cin');t=(t||(el&&el.value)||'').trim();if(!t||coach.busy)return;const ms=coachMsgs();ms.push({r:'u',t});DB.set('coach',ms.slice(-40));coach.busy=1;render(true);scrollTo(0,document.body.scrollHeight);
+ try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),100000),r=await fetch(SNAP_URL+'/chat',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({messages:coachMsgs().slice(-12),ctx:coachCtx()}),signal:ctl.signal});clearTimeout(to);const j=await r.json();if(!r.ok||!j.reply)throw 0;const m=coachMsgs();m.push({r:'m',t:j.reply});DB.set('coach',m.slice(-40))}
+ catch(e){const m=coachMsgs();m.push({r:'m',t:'مش قادر أرد دلوقتي. جرب كمان دقيقة.'});DB.set('coach',m.slice(-40))}
+ coach.busy=0;render(true);scrollTo(0,document.body.scrollHeight)}
+(function(){const n=document.getElementById('nav'),me=n&&n.querySelector('[data-t=me]');if(n&&me&&!n.querySelector('[data-t=coach]')){const a=document.createElement('a');a.dataset.t='coach';a.innerHTML='<b>💬</b>Coach';a.onclick=()=>go('coach');n.insertBefore(a,me)}})();

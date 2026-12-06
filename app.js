@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.8.0';
+const VERSION='0.9.0';
 const CHANGELOG=[
+ {v:'0.9.0',d:'Dec 7',n:['Snap meal: take a photo of your food and Pulse estimates calories, protein, carbs and fat, then tells you keep, adjust or cut for your lean bulk','One tap adds it to your food log']},
  {v:'0.8.0',d:'Dec 7',n:['Workouts now count by themselves from Whoop, nothing to tick','New: what drives YOUR recovery (sleep, hard days) learned from your own data','Smart flags: hard training on low recovery days, workout streak']},
  {v:'0.7.0',d:'Dec 6',n:['Auto deload: after 3 low-recovery days or a falling HRV, Pulse lowers your training by itself','Auto calorie target that follows your weight gain speed','Bedtime coach: sleep debt this week and tonight bedtime','Nothing to type: it all comes from Whoop and your weight log']},
  {v:'0.6.0',d:'Dec 6',n:['Login and cloud save: sign in once and everything saves by itself, on every device and after reinstalling','Real Whoop data: 14 days of history, HRV and resting HR','Apple Health setup note: allow large data sharing in Settings']},
@@ -135,7 +136,7 @@ function vToday(){const w=W||{},p=P(),z=zone(w.recovery),pl=plan(w),lg=DB.get('l
  ${checkinCard()}
  <div><h2>Coach</h2><div class="card">${tips(W).map(t=>`<div class="tip"><i>${t[0]}</i><div>${t[1]}</div></div>`).join('')}</div></div>
  <div><h2>Food</h2><div class="card"><div class="sm mu">Calories ${lg.cal||0} / ${autoCal().cal} kcal · Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.cal||0)/p.cal*100)}%"></i></div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
- <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div></div></div>
+ <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div></div>${snapCard()}</div></div>
  <div><h2>Habits</h2><div class="card"><div class="sm mu">Water ${lg.water||0} / ${p.water} ml</div><div class="bar"><i style="width:${Math.min(100,(lg.water||0)/p.water*100)}%"></i></div>
  <div class="btns"><button class="s" onclick="add('water',250)">+250 ml</button><button class="s" onclick="add('water',500)">+500 ml</button></div>
  <button class="s" onclick="toggle('creatine')" style="margin-top:10px">${lg.creatine?'Creatine taken ✓':'Creatine 5 g (daily)'}</button>
@@ -231,3 +232,20 @@ document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>go(a.dataset.t));
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload();had=true})}
 setInterval(load,10*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 load().then(()=>{if(DB.get('seen')!==VERSION&&DB.get('seen')){openSheet()}else if(!DB.get('seen'))DB.set('seen',VERSION)});
+
+// ---------- Snap meal (photo -> macros via free Gemini proxy) ----------
+const SNAP_URL='https://pulse-meal.onrender.com';
+let snapSt=null;
+function snapCard(){const b=`<input id="snapIn" type="file" accept="image/*" capture="environment" hidden onchange="snapGo(this)"><button class="s" style="width:100%;margin-top:10px" onclick="document.getElementById('snapIn').click()">📸 Snap meal</button>`;
+ if(!snapSt)return b;
+ if(snapSt.busy)return b+`<div class="sm mu" style="margin-top:8px">Reading your meal... the first photo can take up to a minute.</div>`;
+ if(snapSt.err)return b+`<div class="sm" style="margin-top:8px;color:#ff5a6a">${snapSt.err}</div>`;
+ const r=snapSt.r,c={keep:'#34f0a1',adjust:'#ffc94d',cut:'#ff5a6a'}[r.verdict]||'#ffc94d';
+ return b+`<div class="card sm" style="margin-top:10px;border-color:${c}"><b style="color:${c}">${String(r.verdict).toUpperCase()}</b> · ${Math.round(r.kcal)} kcal · P ${Math.round(r.protein)} · C ${Math.round(r.carbs)} · F ${Math.round(r.fat)}<div class="mu" style="margin:6px 0">${(r.items||[]).map(i=>i.name).join(', ')}</div><div>${r.advice||''}</div>${snapSt.added?'<div class="mu" style="margin-top:6px">Added to your log</div>':'<button class="s" style="width:100%;margin-top:8px" onclick="snapAdd()">Add to my log</button>'}</div>`}
+function snapImg(f){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7).split(',')[1])};im.onerror=no;im.src=u})}
+async function snapGo(el){const f=el.files&&el.files[0];if(!f)return;snapSt={busy:1};render(true);
+ try{const image=await snapImg(f),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),100000);
+  const r=await fetch(SNAP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({image,mime:'image/jpeg'}),signal:ctl.signal});clearTimeout(t);
+  const j=await r.json();if(!r.ok||j.error)throw new Error('x');snapSt={r:j}}catch(e){snapSt={err:'Could not read the photo. Try again in a minute.'}}
+ render(true)}
+function snapAdd(){if(!snapSt||!snapSt.r||snapSt.added)return;const r=snapSt.r,l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()].protein=(l[D0()].protein||0)+Math.round(r.protein);l[D0()].cal=(l[D0()].cal||0)+Math.round(r.kcal);DB.set('log',l);snapSt.added=1;render(true)}

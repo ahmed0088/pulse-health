@@ -83,3 +83,4 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(110px 
 #rt{bottom:calc(88px + env(safe-area-inset-bottom))}
 .wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 @media (display-mode:standalone){nav{bottom:calc(14px + env(safe-area-inset-bottom))}.wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}}
+.top{margin-bottom:12px}

@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.13.1';
+const VERSION='0.13.2';
 const CHANGELOG=[
+ {v:'0.13.2',d:'Dec 7',n:['Fixed the icon overlapping text in the Progress photos and Food insight cards']},
  {v:'0.13.1',d:'Dec 7',n:['Sign in is clearer: email and password is the reliable way inside the Home Screen app','After sign in Pulse tells you your data was restored','Private Whoop data also works from your own account']},
  {v:'0.13.0',d:'Dec 7',n:['Private Whoop data: when you are signed in, Pulse reads your numbers from your private cloud account first (public file is the fallback)']},
  {v:'0.12.0',d:'Dec 7',n:['Coach tab: chat with an AI coach in Egyptian Arabic that sees your recovery, sleep, food and training','Quick questions: train today, what to eat, when to sleep']},
@@ -85,7 +86,7 @@ function autoCoach(){const d=deload(),a=autoCal(),b=bedtime(),L=[];
  if(d)L.push(['🛑','Auto deload: '+d+'. Training is lowered today.']);
  if(b)L.push(['🌙','Sleep debt '+b.debt.toFixed(1)+' h over '+b.n+' days. Be in bed by '+b.bed+' tonight.']);
  L.push(['🍽️','Calorie target '+a.cal+' kcal ('+a.why+').']);
- return `<div><h2>Auto coach</h2><div class="card">${L.map(x=>`<div class="tip"><i>${x[0]}</i><div>${x[1]}</div></div>`).join('')}</div></div>`}
+ return `<div><h2>Auto coach</h2><div class="card">${L.map(x=>`<div class="tip"><i style="flex:none;width:28px;text-align:center">${x[0]}</i><div>${x[1]}</div></div>`).join('')}</div></div>`}
 
 // ---------- v0.8 auto insights ----------
 function autoFin(){const h=DB.get('hist',{}),f=DB.get('fin',{});let ch=false;for(const d in h){const ws=h[d].workouts||[];if(ws.some(x=>/strength|weight|lift/i.test(x.type||'')&&(x.durationMin||0)>=20)&&!f[d]){f[d]={sets:0,vol:0,day:'Whoop',auto:true};ch=true}}if(ch)DB.set('fin',f)}
@@ -140,7 +141,7 @@ function vToday(){const w=W||{},p=P(),z=zone(w.recovery),pl=plan(w),lg=DB.get('l
  <div class="card do" style="--acc:${col(z)}"><span class="pill">DO THIS TODAY</span><div class="big">${pl.title}</div><div class="mu">${pl.sub}</div><button onclick="go('train')" style="margin-top:12px">${pl.rest?'See plan':'Start workout'}</button></div>
  <div><div class="grid3"><div class="stat"><b data-n="${w.strain??''}" data-d="1">--</b><span>Strain</span></div><div class="stat"><b data-n="${w.sleepHours!=null?w.sleepHours.toFixed(1):''}" data-d="1" data-s="h">--</b><span>Sleep</span></div><div class="stat"><b data-n="${w.sleepPerformance??''}" data-s="%">--</b><span>Sleep score</span></div></div>${extra}${autoCoach()}${ahCard()}</div>
  ${checkinCard()}
- <div><h2>Coach</h2><div class="card">${tips(W).map(t=>`<div class="tip"><i>${t[0]}</i><div>${t[1]}</div></div>`).join('')}</div></div>
+ <div><h2>Coach</h2><div class="card">${tips(W).map(t=>`<div class="tip"><i style="flex:none;width:28px;text-align:center">${t[0]}</i><div>${t[1]}</div></div>`).join('')}</div></div>
  <div><h2>Food</h2><div class="card"><div class="sm mu">Calories ${lg.cal||0} / ${autoCal().cal} kcal · Protein ${lg.protein||0} / ${p.protein} g</div><div class="bar"><i style="width:${Math.min(100,(lg.cal||0)/p.cal*100)}%"></i></div><div class="bar"><i style="width:${Math.min(100,(lg.protein||0)/p.protein*100)}%"></i></div>
  <div class="btns">${MEALS.map((m,i)=>`<button class="s" onclick="meal(${i})">${m[0]}<br><span class="sm mu">${m[1]}g · ${m[2]} kcal</span></button>`).join('')}</div>${foodStatus(lg,p)}${snapCard()}${mealList(lg)}</div></div>
  <div><h2>Habits</h2><div class="card"><div class="sm mu">Water ${lg.water||0} / ${p.water} ml</div><div class="bar"><i style="width:${Math.min(100,(lg.water||0)/p.water*100)}%"></i></div>
@@ -170,11 +171,11 @@ function vLearn(){const L=learned(),h=Object.values(DB.get('hist',{})).sort((a,b
  return `<div class="view">${head('Insights',L.n+' days saved')}
  <div class="grid3"><div class="stat"><b>${wk}</b><span>Workouts this week</span></div><div class="stat"><b>${Object.keys(fin).length}</b><span>Total workouts</span></div><div class="stat"><b>${vol>=1000?(vol/1000).toFixed(1)+'t':vol}</b><span>Lifted (kg)</span></div></div>
  <div><h2>This week</h2>${weekCard()}</div>
- <div><h2>Food and recovery</h2><div class="card"><div class="tip"><i>🍽️</i><div>${foodInsights()}</div></div><div style="margin-top:10px">${gallery()}</div></div></div>
- <div><h2>What drives your recovery</h2><div class="card">${drivers().map(t=>`<div class="tip"><i>🔎</i><div>${t}</div></div>`).join('')}</div></div>
+ <div><h2>Food and recovery</h2><div class="card"><div class="tip"><i style="flex:none;width:28px;text-align:center">🍽️</i><div>${foodInsights()}</div></div><div style="margin-top:10px">${gallery()}</div></div></div>
+ <div><h2>What drives your recovery</h2><div class="card">${drivers().map(t=>`<div class="tip"><i style="flex:none;width:28px;text-align:center">🔎</i><div>${t}</div></div>`).join('')}</div></div>
  <div><h2>Body</h2>${weightCard()}</div>
  <div><h2>Progress photos</h2>${progCard()}</div>
- <div><h2>What I learned about you</h2><div class="card">${L.items.map(t=>`<div class="tip"><i>✦</i><div>${t}</div></div>`).join('')}</div></div>
+ <div><h2>What I learned about you</h2><div class="card">${L.items.map(t=>`<div class="tip"><i style="flex:none;width:28px;text-align:center">✦</i><div>${t}</div></div>`).join('')}</div></div>
  <div><h2>Recovery, last ${h.length||0} days</h2><div class="card"><div class="spark">${h.map((x,i)=>`<i style="height:${Math.max(5,x.recovery||0)}%;background:${col(zone(x.recovery))};animation-delay:${i*.04}s"></i>`).join('')||'<span class="mu sm">Fills in daily</span>'}</div></div></div>
  <div class="card sm mu">Your history is saved inside this app, so it stays yours even if your Whoop membership ends.</div></div>`}
 function vMe(){const p=P(),f=(id,l,v,t='text')=>`<label>${l}</label><input id="${id}" type="${t}" value="${v}">`;
@@ -204,7 +205,7 @@ function resetCi(){const c=DB.get('ci',{});delete c[D0()];DB.set('ci',c);render(
 function meal(i){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()].n=(l[D0()].n||0)+1;l[D0()].protein=(l[D0()].protein||0)+MEALS[i][1];l[D0()].cal=(l[D0()].cal||0)+MEALS[i][2];DB.set('log',l);render(true)}
 function toggle(k){const l=DB.get('log',{});l[D0()]=l[D0()]||{};l[D0()][k]=!l[D0()][k];DB.set('log',l);render(true)}
 function heatTip(){const h=new Date().getHours();return h>=11&&h<=16?'Dubai heat now: train indoors, drink 500 ml before you go out.':'Tip: add a pinch of salt to one water bottle on hot training days.'}
-function tomorrow(){const d=new Date();d.setDate(d.getDate()+1);const day=SPLIT[d.getDay()];const w=W||{};return `<div class="tip"><i>📅</i><div><b>${day==='Rest'?'Rest day':day+' day'}</b><div class="mu sm">${day==='Rest'?'Walk and stretch. Eat at maintenance plus protein.':'Plan will adapt to tomorrow\'s recovery.'} Bed by ${bed(w)} to start green.</div></div></div>`}
+function tomorrow(){const d=new Date();d.setDate(d.getDate()+1);const day=SPLIT[d.getDay()];const w=W||{};return `<div class="tip"><i style="flex:none;width:28px;text-align:center">📅</i><div><b>${day==='Rest'?'Rest day':day+' day'}</b><div class="mu sm">${day==='Rest'?'Walk and stretch. Eat at maintenance plus protein.':'Plan will adapt to tomorrow\'s recovery.'} Bed by ${bed(w)} to start green.</div></div></div>`}
 function weekCard(){const ws=weekDates(),hs=DB.get('hist',{}),fin=DB.get('fin',{}),log=DB.get('log',{}),p=P();const wk=ws.filter(d=>fin[d]).length,rc=ws.map(d=>hs[d]?.recovery).filter(x=>x!=null),sl=ws.map(d=>hs[d]?.sleepHours).filter(x=>x!=null),pr=ws.filter(d=>(log[d]?.protein||0)>=p.protein*.9).length;
  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;const sc=Math.min(100,wk*14+(avg(sl)?Math.min(30,(avg(sl)/8)*30):0)+pr*4),g=sc>=85?'A':sc>=70?'B':sc>=50?'C':'D';
  return `<div class="card"><div class="top"><div><b>Week report</b><div class="mu sm">${wk} workouts · sleep ${avg(sl)?avg(sl).toFixed(1)+'h':'--'} · recovery ${avg(rc)?Math.round(avg(rc))+'%':'--'} · protein goal ${pr}/7 days</div></div><div style="font-size:42px;font-weight:800;color:var(--acc)">${g}</div></div></div>`}
@@ -298,7 +299,7 @@ function progCard(){if(!cu)return `<div class="card sm mu">Progress photos are p
  return `<div class="card"><input id="progIn" type="file" accept="image/*" style="display:none" onchange="progAdd(this)"><button class="s" style="width:100%" ${prog.busy?'disabled':''} onclick="document.getElementById('progIn').click()">📷 Add progress photo</button>
  <div class="mu sm" style="margin:8px 0">${prog.msg||'Private. Only resized, never edited or shared.'}</div>
  ${L&&L.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${L.slice(0,30).map(x=>`<div onclick="progOpen('${x.id}')"><img src="${x.th}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px"><div class="sm mu" style="text-align:center">${x.date.slice(5)}${x.ctx&&x.ctx.kg?' · '+x.ctx.kg+'kg':''}</div></div>`).join('')}</div>`:(L?'':'<div class="mu sm">Loading...</div>')}
- <div class="tip" style="margin-top:10px"><i>🧭</i><div>${progCheck(L)}</div></div></div>`}
+ <div class="tip" style="margin-top:10px"><i style="flex:none;width:28px;text-align:center">🧭</i><div>${progCheck(L)}</div></div></div>`}
 
 // ---------- Coach chat (Gemini via the Render proxy, key stays server-side) ----------
 let coach={busy:0};

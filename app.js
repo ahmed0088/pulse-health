@@ -1,6 +1,8 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.13.2';
+const VERSION='0.14.0';
 const CHANGELOG=[
+ {v:'0.14.0',d:'Dec 7',n:['Protein reminder: when Pulse is open in the afternoon and your protein is under half of your goal, it nudges you once (phone alert and Today tip)']},
+ {v:'0.13.3',d:'Dec 7',n:['Coach: quick questions sit in a tidy 2 by 2 grid, shorter chat box']},
  {v:'0.13.2',d:'Dec 7',n:['Fixed the icon overlapping text in the Progress photos and Food insight cards']},
  {v:'0.13.1',d:'Dec 7',n:['Sign in is clearer: email and password is the reliable way inside the Home Screen app','After sign in Pulse tells you your data was restored','Private Whoop data also works from your own account']},
  {v:'0.13.0',d:'Dec 7',n:['Private Whoop data: when you are signed in, Pulse reads your numbers from your private cloud account first (public file is the fallback)']},
@@ -127,7 +129,8 @@ function learned(){const hs=Object.values(DB.get('hist',{})).sort((a,b)=>a.d<b.d
   if(hi.length&&lo.length)o.push(`After 7.5h+ sleep your recovery averages ${a(hi)}%. Under 7h it is ${a(lo)}%.`);
   const b=baseline();o.push(`Your normal recovery is ${Math.round(b.rec)}%, average sleep ${b.sleep?.toFixed(1)}h.`);return{n:hs.length,items:o}}
 // ---------- alerts ----------
-function alerts(){const w=W;if(!w||w.recovery==null||w.recovery>=34)return;const k=D0()+'r';if(DB.get('alerted')===k)return;DB.set('alerted',k);notify('Pulse: low recovery',`Recovery ${w.recovery}%. Easy day: walk, mobility, early night.`)}
+function proteinNudge(){const h=new Date().getHours(),p=P(),lg=DB.get('log',{})[D0()]||{};if(h<16||h>=22||(lg.protein||0)>=p.protein*.5)return;const k=D0()+'p';if(DB.get('palerted')===k)return;DB.set('palerted',k);notify('Pulse: protein','Protein '+(lg.protein||0)+' of '+p.protein+' g. Add a chicken or shake meal.')}
+function alerts(){proteinNudge();const w=W;if(!w||w.recovery==null||w.recovery>=34)return;const k=D0()+'r';if(DB.get('alerted')===k)return;DB.set('alerted',k);notify('Pulse: low recovery',`Recovery ${w.recovery}%. Easy day: walk, mobility, early night.`)}
 function notify(t,b){const p=P();if('Notification' in window&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification(t,{body:b,icon:'icon.svg'}));
   if(p.ntfy)fetch('https://ntfy.sh/'+encodeURIComponent(p.ntfy),{method:'POST',body:b,headers:{Title:t,Priority:'high'}}).catch(()=>{})}
 // ---------- views ----------
@@ -308,9 +311,9 @@ function coachCtx(){const w=W||{},p=P(),lg=DB.get('log',{})[D0()]||{},pl=plan(w)
 function coachMsgs(){return DB.get('coach',[])}
 function vCoach(){const ms=coachMsgs(),q=['أتمرن النهاردة؟','آكل إيه دلوقتي؟','أنام امتى؟','قيّم يومي'];
  return `<div class="view">${head('Coach','Ask anything. Short and honest.')}
- <div class="card" style="min-height:40vh">${ms.length?ms.map(m=>`<div style="display:flex;justify-content:${m.r==='u'?'flex-end':'flex-start'};margin:6px 0"><div class="sm" dir="auto" style="max-width:86%;padding:9px 12px;border-radius:14px;background:${m.r==='u'?'var(--c3)':'#0f1620'};border:1px solid var(--ln);line-height:1.5;white-space:pre-wrap">${String(m.t).replace(/</g,'&lt;')}</div></div>`).join(''):'<div class="mu sm" dir="auto">أهلاً يا أحمد. أنا الكوتش. بشوف الريكفري والنوم والأكل والتمرين بتوعك، اسألني أي حاجة.</div>'}
+ <div class="card" style="min-height:26vh">${ms.length?ms.map(m=>`<div style="display:flex;justify-content:${m.r==='u'?'flex-end':'flex-start'};margin:6px 0"><div class="sm" dir="auto" style="max-width:86%;padding:9px 12px;border-radius:14px;background:${m.r==='u'?'var(--c3)':'#0f1620'};border:1px solid var(--ln);line-height:1.5;white-space:pre-wrap">${String(m.t).replace(/</g,'&lt;')}</div></div>`).join(''):'<div class="mu sm" dir="auto">أهلاً يا أحمد. أنا الكوتش. بشوف الريكفري والنوم والأكل والتمرين بتوعك، اسألني أي حاجة.</div>'}
  ${coach.busy?'<div class="mu sm" style="margin:6px 0">Coach is typing... the first reply can take up to a minute.</div>':''}</div>
- <div style="display:flex;gap:8px;flex-wrap:wrap">${q.map(t=>`<button class="s" style="flex:1 1 auto;padding:8px 10px" dir="auto" onclick="coachSend('${t}')">${t}</button>`).join('')}</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${q.map(t=>`<button class="s" style="padding:10px 8px;margin:0" dir="auto" onclick="coachSend('${t}')">${t}</button>`).join('')}</div>
  <div style="display:flex;gap:8px"><input id="cin" dir="auto" placeholder="اكتب رسالتك" style="flex:1;min-width:0;margin:0" onkeydown="if(event.key==='Enter')coachSend()"><button style="width:auto;padding:0 18px" onclick="coachSend()">Send</button></div>
  ${ms.length?'<button class="s" onclick="DB.set(\'coach\',[]);render(true)">Clear chat</button>':''}</div>`}
 async function coachSend(t){const el=document.getElementById('cin');t=(t||(el&&el.value)||'').trim();if(!t||coach.busy)return;const ms=coachMsgs();ms.push({r:'u',t});DB.set('coach',ms.slice(-40));coach.busy=1;render(true);scrollTo(0,document.body.scrollHeight);

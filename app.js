@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.17.2';
+const VERSION='0.17.3';
 const CHANGELOG=[
+ {v:'0.17.3',d:'Dec 7',n:['Snap meal: fixed "cannot read" when one AI model is busy or out of free quota, it now falls back to others']},
  {v:'0.17.2',d:'Dec 7',n:['Privacy: notifications are now generic (no health numbers) and no outside notification service is used']},
  {v:'0.17.1',d:'Dec 7',n:['Snap your gym: cleaner confirm screen']},
  {v:'0.17.0',d:'Dec 7',n:['Snap your gym: photograph your gym, Pulse finds the equipment, you confirm, and the plan uses it right away','V-taper focus: extra lateral delt work on pull day, and the coach knows your V-taper goal']},

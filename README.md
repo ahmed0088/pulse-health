@@ -1,4 +1,4 @@
-# Pulse - Whoop coach (v0.17.2)
+# Pulse - Whoop coach (v0.17.3)
 Phone-first PWA on GitHub Pages. Reads `whoop.json` (synced from Whoop), keeps logs locally, gives advice and warnings, local phone alerts with generic text (no health numbers).
 Install on iPhone: Safari > Share > Add to Home Screen.
 Roadmap: daily Whoop sync into `whoop.json`, 14-day history, Firebase sync, weekly review, Arabic UI.

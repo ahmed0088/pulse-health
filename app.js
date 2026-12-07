@@ -1,6 +1,7 @@
 // Pulse - simple Whoop coach. Whoop data -> own local DB (survives Whoop ending). Rules engine + learns from your history.
-const VERSION='0.17.3';
+const VERSION='0.18.0';
 const CHANGELOG=[
+ {v:'0.18.0',d:'Dec 7',n:['Insights: new Weekly report card, last 7 days at a glance (workouts, recovery, sleep, protein days, weight change) with a one-line verdict']},
  {v:'0.17.3',d:'Dec 7',n:['Snap meal: fixed "cannot read" when one AI model is busy or out of free quota, it now falls back to others']},
  {v:'0.17.2',d:'Dec 7',n:['Privacy: notifications are now generic (no health numbers) and no outside notification service is used']},
  {v:'0.17.1',d:'Dec 7',n:['Snap your gym: cleaner confirm screen']},
@@ -220,6 +221,7 @@ function weekDates(){const d=new Date(),dow=(d.getDay()+6)%7;d.setDate(d.getDate
 function vLearn(){const L=learned(),h=Object.values(DB.get('hist',{})).sort((a,b)=>a.d<b.d?-1:1).slice(-14),fin=DB.get('fin',{}),wk=weekDates().filter(d=>fin[d]).length,vol=Object.values(fin).reduce((s,x)=>s+(x.vol||0),0);
  return `<div class="view">${head('Insights',L.n+' days saved')}
  <div class="grid3"><div class="stat"><b>${wk}</b><span>Workouts this week</span></div><div class="stat"><b>${Object.keys(fin).length}</b><span>Total workouts</span></div><div class="stat"><b>${vol>=1000?(vol/1000).toFixed(1)+'t':vol}</b><span>Lifted (kg)</span></div></div>
+ ${recapCard()}
  <div><h2>This week</h2>${weekCard()}</div>
  <div><h2>Food and recovery</h2><div class="card"><div class="tip"><i style="flex:none;width:28px;text-align:center">🍽️</i><div>${foodInsights()}</div></div><div style="margin-top:10px">${gallery()}</div></div></div>
  <div><h2>What drives your recovery</h2><div class="card">${drivers().map(t=>`<div class="tip"><i style="flex:none;width:28px;text-align:center">🔎</i><div>${t}</div></div>`).join('')}</div></div>
@@ -405,3 +407,14 @@ function gymSnapUi(){const inp='<input id="gymIn" type="file" accept="image/*" m
  if(gymSt&&gymSt.sel){const o=(gymSt.r.other||[]).length?`<div class="mu sm" style="margin:8px 0">Also seen: ${gymSt.r.other.join(', ')}</div>`:'';
   return inp+`<div style="margin:6px 0 10px"><b class="sm">Found in ${gymSt.n} photo${gymSt.n>1?'s':''}. Tap to fix anything:</b></div><div style="display:flex;flex-wrap:wrap;gap:8px">${EQUIP.map(([k,l])=>`<a class="chip" style="${gymSt.sel.has(k)?'color:#04130c;background:var(--acc);border-color:var(--acc)':''}" onclick="gymTog('${k}')">${l}</a>`).join('')}</div>${o}<button style="margin-top:10px" onclick="gymSave()">Save and update my plan</button><button class="s" onclick="gymSt=null;render(true)">Cancel</button><div style="height:10px"></div>`}
  return inp+'<button style="margin:4px 0 12px" onclick="gymPick()">📸 Snap your gym</button><div class="mu sm" style="margin:-4px 0 12px">Take 1 to 4 photos of your gym. Pulse finds your equipment and builds the plan from it.</div>'}
+
+/* v0.18.0 weekly report */
+function recapCard(){const h=DB.get('hist',{}),lg=DB.get('log',{}),fin=DB.get('fin',{}),wt=DB.get('wt',{}),p=P(),ds=[];
+ for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);ds.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))}
+ const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+ const rec=avg(ds.map(d=>h[d]?.recovery).filter(x=>x!=null)),sl=avg(ds.map(d=>h[d]?.sleepHours).filter(x=>x!=null)),tr=ds.filter(d=>fin[d]).length,pd=ds.filter(d=>(lg[d]?.protein||0)>=p.protein*.9).length;
+ const wk=Object.keys(wt).sort().filter(k=>ds[0]<=k||true),w1=wk.length?wt[wk[wk.length-1]]:null;let wc=null;if(wk.length>=2){const old=wk.filter(k=>k<=ds[0]).pop()||wk[0];wc=+(w1-wt[old]).toFixed(1)}
+ if(rec==null&&!tr&&!pd)return '';
+ let v='Solid week. Keep it going.';if(rec!=null&&rec<50)v='Recovery ran low. Sleep and food come first this week.';else if(tr>=5&&pd>=5)v='Strong week: you trained and ate to plan.';else if(pd<4)v='Protein slipped. Aim for 140 g on more days.';else if(tr<4)v='Fewer sessions than planned. Book the next one early.';
+ const c=(b,l)=>`<div class="stat"><b>${b}</b><span>${l}</span></div>`;
+ return `<div><h2>Weekly report</h2><div class="card"><div class="grid3">${c(tr+'/6','Workouts')}${c(rec==null?'-':Math.round(rec)+'%','Avg recovery')}${c(sl==null?'-':sl.toFixed(1)+'h','Avg sleep')}</div><div class="grid3" style="margin-top:10px">${c(pd+'/7','Protein days')}${c(wc==null?'-':(wc>0?'+':'')+wc,'Weight kg')}${c(w1==null?'-':w1,'Latest kg')}</div><div class="sm" style="margin-top:12px">${v}</div></div></div>`}

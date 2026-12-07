@@ -1,7 +1,8 @@
 // Pulse meal proxy: photo in, macros out. Key stays in env GEMINI_KEY.
 const http = require('http');
 const ORIGIN = 'https://ahmed0088.github.io';
-const MODELS = ['gemini-3-flash-preview', 'gemini-flash-latest'];
+// Free-tier quota and demand differ per model, so try several, then retry the first two once.
+const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
 const PROMPT = `You are a sports nutritionist. Look at this meal photo. Estimate what is on the plate.
 The user is on a lean bulk: 2800 kcal and 140 g protein per day, 168 cm, 73 kg.
 Reply with JSON only: {"items":[{"name":str,"grams":number,"kcal":number}],"kcal":number,"protein":number,"carbs":number,"fat":number,"verdict":"keep"|"adjust"|"cut","advice":"one or two short sentences for a lean bulk"}.
